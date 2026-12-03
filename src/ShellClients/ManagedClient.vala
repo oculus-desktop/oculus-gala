@@ -14,13 +14,25 @@ public class Gala.ManagedClient : Object {
 
     public Meta.Display display { private get; construct; }
     public string[] args { private get; construct; }
+    public bool restart { private get; private set; default = true; }
 
     private static Gee.List<unowned ManagedClient> instances = new Gee.LinkedList<unowned ManagedClient> (null);
     private Meta.WaylandClient? wayland_client;
     private Subprocess? subprocess;
 
-    public ManagedClient (Meta.Display display, string[] args) {
+    public ManagedClient (Meta.Display display, string[] args, bool restart = true) {
         Object (display: display, args: args);
+        this.restart = restart;
+    }
+
+    /**
+     * Stops the client and prevents it from being restarted.
+     */
+    public void stop () {
+        restart = false;
+        if (subprocess != null) {
+            subprocess.force_exit ();
+        }
     }
 
     ~ManagedClient () {
@@ -65,6 +77,10 @@ public class Gala.ManagedClient : Object {
             subprocess = wayland_client.get_subprocess ();
 
             yield subprocess.wait_async ();
+
+            if (!restart) {
+                return;
+            }
 
             //Restart the daemon if it crashes
             Timeout.add_seconds (1, () => {

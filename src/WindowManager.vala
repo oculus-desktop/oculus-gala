@@ -214,6 +214,17 @@ namespace Gala {
 
             screensaver = new ScreenSaverManager (layout_manager.session_locker);
 
+            layout_manager.session_locker.notify["in-greeter"].connect (() => {
+                var in_greeter = layout_manager.session_locker.in_greeter;
+                lock_screen_manager.manually_locked = in_greeter;
+
+                if (in_greeter) {
+                    ShellClientsManager.get_instance ().start_lock_client ();
+                } else {
+                    ShellClientsManager.get_instance ().stop_lock_client ();
+                }
+            });
+
             /*keybindings*/
             var keybinding_settings = new GLib.Settings ("io.elementary.desktop.wm.keybindings");
 

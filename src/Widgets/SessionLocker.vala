@@ -47,11 +47,6 @@ public class Gala.SessionLocker : Clutter.Actor {
         public signal void status_changed (PresenceStatus new_status);
     }
 
-    [DBus (name = "org.freedesktop.DisplayManager.Seat")]
-    private interface DisplayManagerSeat : Object {
-        public abstract void switch_to_greeter () throws GLib.Error;
-    }
-
     // Animation length for when computer has been sitting idle and display
     // is about to turn off
     public const uint LONG_ANIMATION_TIME = 3000;
@@ -68,6 +63,9 @@ public class Gala.SessionLocker : Clutter.Actor {
     public bool active { get; private set; default = false; }
 
     public bool is_locked { get; private set; default = false; }
+    /**
+     * True while the lock greeter is shown; WindowManager starts/stops the lock client on change.
+     */
     public bool in_greeter { get; private set; default = false; }
     public int64 activation_time { get; private set; default = 0; }
 
@@ -79,8 +77,6 @@ public class Gala.SessionLocker : Clutter.Actor {
     private LoginUserManager? login_user_manager;
     private LoginSessionManager? login_session;
     private SessionPresence? session_presence;
-
-    private DisplayManagerSeat? display_manager;
 
     private uint animate_id = 0;
 
@@ -166,19 +162,6 @@ public class Gala.SessionLocker : Clutter.Actor {
         }
 
 
-        string? seat_path = GLib.Environment.get_variable ("XDG_SEAT_PATH");
-        if (seat_path != null) {
-            try {
-                display_manager = yield Bus.get_proxy (BusType.SYSTEM, "org.freedesktop.DisplayManager", seat_path);
-            } catch (Error e) {
-                success = false;
-                critical ("Unable to connect to display manager bus, screen locking disabled");
-            }
-        } else {
-            success = false;
-            critical ("XDG_SEAT_PATH unset, screen locking disabled");
-        }
-
         connected_to_buses = success;
     }
 
@@ -257,16 +240,19 @@ public class Gala.SessionLocker : Clutter.Actor {
             return;
         }
 
-        // User became active in some way, switch to the greeter if we're not there already
+        // User became active in some way, show the in-session lock greeter if we're not there already
         if (is_locked && !in_greeter) {
-            debug ("user became active, switching to greeter");
+            debug ("user became active, showing lock greeter");
             cancel_animation ();
-            try {
-                display_manager.switch_to_greeter ();
-                in_greeter = true;
-            } catch (Error e) {
-                critical ("Unable to switch to greeter to unlock: %s", e.message);
+
+            // Get out of the way (and release the modal grab) so the lock screen and its greeter client are usable
+            if (modal_proxy != null) {
+                wm.pop_modal (modal_proxy);
+                modal_proxy = null;
             }
+            visible = false;
+
+            in_greeter = true;
         // Otherwise, we're in screensaver mode, just deactivate
         } else if (!is_locked) {
             debug ("user became active in unlocked session, closing screensaver");

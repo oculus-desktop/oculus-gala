@@ -32,6 +32,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     private GLib.HashTable<Meta.Window, ExtendedBehaviorWindow> positioned_windows = new GLib.HashTable<Meta.Window, ExtendedBehaviorWindow> (null, null);
     private GLib.HashTable<Meta.Window, MonitorLabelWindow> monitor_label_windows = new GLib.HashTable<Meta.Window, MonitorLabelWindow> (null, null);
     private IBusCandidateWindow? ibus_candidate_window = null;
+    private ManagedClient? lock_client = null;
     private OSKWindow? osk_window = null;
 
     private ShellClientsManager (WindowManagerGala wm, InputMethod im) {
@@ -213,6 +214,27 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         wm.override_window_group (window, OVERLAY);
 
         window.unmanaged.connect_after (() => ibus_candidate_window = null);
+    }
+
+    /**
+     * Starts the greeter in lock mode inside this session. It authenticates the current user via PAM
+     * and unlocks the session through logind. Replaces switching to a display manager greeter.
+     */
+    public void start_lock_client () {
+        if (lock_client != null) {
+            return;
+        }
+
+        lock_client = new ManagedClient (wm.get_display (), { "io.elementary.greeter", "--lock" }, false);
+    }
+
+    public void stop_lock_client () {
+        if (lock_client == null) {
+            return;
+        }
+
+        lock_client.stop ();
+        lock_client = null;
     }
 
     public void make_greeter (Meta.Window window) {

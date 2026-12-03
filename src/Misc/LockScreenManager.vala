@@ -9,7 +9,7 @@ public class Gala.LockScreenManager : Object {
     public LockScreen lock_screen { private get; construct; }
 
     /**
-     * To be set by the session locker in the future when we have an in session lock screen
+     * Set by WindowManager while the in-session lock greeter is shown
      */
     public bool manually_locked { get; set; default = false; }
 
