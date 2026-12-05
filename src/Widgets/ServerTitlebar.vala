@@ -12,6 +12,9 @@
 public class Gala.ServerTitlebar : Gala.CanvasActor {
     public const int HEIGHT = 36;
 
+    /** Set by the WindowManager; the Display binding has no show_window_menu to go through mutter. */
+    public static unowned WindowMenuManager? window_menu_manager = null;
+
     private const int BUTTON_SIZE = 28;
     private const int ICON_SIZE = 16;
     private const int BUTTON_SPACING = 4;
@@ -315,12 +318,20 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
     }
 
     public override bool button_press_event (Clutter.Event event) {
+        float ex, ey;
+        event.get_coords (out ex, out ey);
+
+        if (event.get_button () == Gdk.BUTTON_SECONDARY) {
+            if (window_menu_manager != null) {
+                window_menu_manager.show_window_menu (window, (int) ex, (int) ey);
+            }
+            return Clutter.EVENT_STOP;
+        }
+
         if (event.get_button () != Gdk.BUTTON_PRIMARY) {
             return Clutter.EVENT_PROPAGATE;
         }
 
-        float ex, ey;
-        event.get_coords (out ex, out ey);
         foreach (var button in buttons) {
             float lx = 0, ly = 0;
             if (button.visible && button.transform_stage_point (ex, ey, out lx, out ly)

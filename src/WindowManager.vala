@@ -122,6 +122,7 @@ namespace Gala {
             vrr_manager = new VrrManager (get_display ());
             daemon_manager = new DaemonManager (get_display ());
             window_menu_manager = new WindowMenuManager (this, daemon_manager);
+            ServerTitlebar.window_menu_manager = window_menu_manager;
 
             show_stage ();
 
