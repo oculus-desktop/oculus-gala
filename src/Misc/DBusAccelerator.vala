@@ -59,11 +59,16 @@ public class Gala.DBusAccelerator {
         public ActionMode flags;
         public Meta.KeyBindingFlags grab_flags;
         public uint action;
+        // Oculus Desktop: several clients (dock, GlobalShortcuts portal) may grab the same key; only the last release ungrabs it.
+        public uint refs = 1;
     }
 
     private const string NOTIFICATION_COMPONENT_NAME = "DBusAccelerator";
 
     public signal void accelerator_activated (uint action, GLib.HashTable<string, Variant> parameters);
+    // Oculus Desktop: key release, so the GlobalShortcuts portal can report Deactivated (push-to-talk).
+    // Downstream only. Removal condition: drop if elementary/gala emits AcceleratorDeactivated itself.
+    public signal void accelerator_deactivated (uint action, GLib.HashTable<string, Variant> parameters);
 
     private Meta.Display display;
     private NotificationsManager notifications_manager;
@@ -74,27 +79,45 @@ public class Gala.DBusAccelerator {
         notifications_manager = _notifications_manager;
         grabbed_accelerators = new HashTable<unowned string, GrabbedAccelerator> (str_hash, str_equal);
         display.accelerator_activated.connect (on_accelerator_activated);
+        display.accelerator_deactivated.connect (on_accelerator_deactivated);
     }
 
     private void on_accelerator_activated (uint action, Clutter.InputDevice device, uint timestamp) {
+        if (action_is_grabbed (action)) {
+            accelerator_activated (action, build_parameters (device, timestamp));
+        }
+    }
+
+    private void on_accelerator_deactivated (uint action, Clutter.InputDevice device, uint timestamp) {
+        if (action_is_grabbed (action)) {
+            accelerator_deactivated (action, build_parameters (device, timestamp));
+        }
+    }
+
+    private bool action_is_grabbed (uint action) {
         foreach (unowned GrabbedAccelerator accel in grabbed_accelerators.get_values ()) {
             if (accel.action == action) {
-                var parameters = new GLib.HashTable<string, Variant> (null, null);
-                parameters.set ("timestamp", new Variant.uint32 (timestamp));
-                if (device.device_node != null) {
-                    parameters.set ("device-node", new Variant.string (device.device_node));
-                }
-
-                accelerator_activated (action, parameters);
-
-                return;
+                return true;
             }
         }
+
+        return false;
+    }
+
+    private static GLib.HashTable<string, Variant> build_parameters (Clutter.InputDevice device, uint timestamp) {
+        var parameters = new GLib.HashTable<string, Variant> (null, null);
+        parameters.set ("timestamp", new Variant.uint32 (timestamp));
+        if (device.device_node != null) {
+            parameters.set ("device-node", new Variant.string (device.device_node));
+        }
+
+        return parameters;
     }
 
     public uint grab_accelerator (string accelerator, ActionMode flags, Meta.KeyBindingFlags grab_flags) throws GLib.DBusError, GLib.IOError {
         unowned var found_accel = grabbed_accelerators[accelerator];
         if (found_accel != null) {
+            found_accel.refs++;
             return found_accel.action;
         }
 
@@ -124,6 +147,10 @@ public class Gala.DBusAccelerator {
     public bool ungrab_accelerator (uint action) throws GLib.DBusError, GLib.IOError {
         foreach (unowned GrabbedAccelerator accel in grabbed_accelerators.get_values ()) {
             if (accel.action == action) {
+                if (--accel.refs > 0) {
+                    return true;
+                }
+
                 bool ret = display.ungrab_accelerator (action);
                 grabbed_accelerators.remove (accel.name);
                 return ret;
