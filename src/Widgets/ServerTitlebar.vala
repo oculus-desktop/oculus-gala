@@ -29,6 +29,7 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
     private bool attached = false;
     private bool connected = false;
     private int64 last_press_time = 0;
+    private Gee.ArrayList<ResizeHandle> handles = new Gee.ArrayList<ResizeHandle> ();
 
     public ServerTitlebar (Meta.Window window) {
         Object (window: window, reactive: true);
@@ -51,6 +52,11 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         }
 
         shadow = new Clutter.Actor ();
+
+        foreach (var op in new Meta.GrabOp[] { RESIZING_N, RESIZING_S, RESIZING_E, RESIZING_W,
+                                               RESIZING_NW, RESIZING_NE, RESIZING_SW, RESIZING_SE }) {
+            handles.add (new ResizeHandle (window, op));
+        }
         Drawing.StyleManager.get_instance ().notify["prefers-color-scheme"].connect (update);
     }
 
@@ -81,6 +87,9 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
                 window_actor.add_child (this);
                 // The shadow goes below the surface so it only shows around the frame
                 window_actor.insert_child_below (shadow, null);
+                foreach (var handle in handles) {
+                    window_actor.add_child (handle);
+                }
                 shadow.add_effect (new ShadowEffect ("window", get_window_scale ()));
                 surface_actor = null;
                 for (var child = window_actor.get_first_child (); child != null; child = child.get_next_sibling ()) {
@@ -129,6 +138,13 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
             parent.remove_child (shadow);
         }
 
+        foreach (var handle in handles) {
+            parent = handle.get_parent ();
+            if (parent != null) {
+                parent.remove_child (handle);
+            }
+        }
+
         if (corners != null && surface_actor != null) {
             surface_actor.remove_effect (corners);
         }
@@ -153,6 +169,12 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         set_size (frame.width, HEIGHT);
         shadow.set_position (frame.x - buffer.x, frame.y - buffer.y);
         shadow.set_size (frame.width, frame.height);
+
+        var can_resize = !flush && window.allows_resize ();
+        foreach (var handle in handles) {
+            handle.visible = can_resize;
+            handle.place (frame.x - buffer.x, frame.y - buffer.y, frame.width, frame.height);
+        }
 
         var dark = is_dark ();
         var focused = window.appears_focused;
@@ -319,6 +341,66 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         var sprite = Utils.get_clutter_backend_from_display (display).get_pointer_sprite (display.get_compositor ().get_stage ());
         window.begin_grab_op (Meta.GrabOp.MOVING, sprite, display.get_current_time (), null);
         return Clutter.EVENT_STOP;
+    }
+
+    /**
+     * An invisible strip just outside the frame (the client surface covers the inside), grabbing the pointer
+     * for an edge or corner resize.
+     */
+    private class ResizeHandle : Clutter.Actor {
+        private const int THICKNESS = 8;
+        private const int CORNER = 16;
+
+        public unowned Meta.Window window { get; construct; }
+        public int op_value { get; construct; } // a Meta.GrabOp; the enum has no GType
+        private Meta.GrabOp op { get { return (Meta.GrabOp) op_value; } }
+
+        public ResizeHandle (Meta.Window window, Meta.GrabOp op) {
+            Object (window: window, op_value: (int) op, reactive: true);
+        }
+
+        public void place (float x, float y, float w, float h) {
+            float hx = x, hy = y, hw = w, hh = h;
+            switch (op) {
+                case RESIZING_N:
+                    hx = x + CORNER; hy = y - THICKNESS; hw = w - 2 * CORNER; hh = THICKNESS;
+                    break;
+                case RESIZING_S:
+                    hx = x + CORNER; hy = y + h; hw = w - 2 * CORNER; hh = THICKNESS;
+                    break;
+                case RESIZING_W:
+                    hx = x - THICKNESS; hy = y + CORNER; hw = THICKNESS; hh = h - 2 * CORNER;
+                    break;
+                case RESIZING_E:
+                    hx = x + w; hy = y + CORNER; hw = THICKNESS; hh = h - 2 * CORNER;
+                    break;
+                case RESIZING_NW:
+                    hx = x - THICKNESS; hy = y - THICKNESS; hw = CORNER + THICKNESS; hh = CORNER + THICKNESS;
+                    break;
+                case RESIZING_NE:
+                    hx = x + w - CORNER; hy = y - THICKNESS; hw = CORNER + THICKNESS; hh = CORNER + THICKNESS;
+                    break;
+                case RESIZING_SW:
+                    hx = x - THICKNESS; hy = y + h - CORNER; hw = CORNER + THICKNESS; hh = CORNER + THICKNESS;
+                    break;
+                default: // RESIZING_SE
+                    hx = x + w - CORNER; hy = y + h - CORNER; hw = CORNER + THICKNESS; hh = CORNER + THICKNESS;
+                    break;
+            }
+            set_position (hx, hy);
+            set_size (hw, hh);
+        }
+
+        public override bool button_press_event (Clutter.Event event) {
+            if (event.get_button () != Gdk.BUTTON_PRIMARY) {
+                return Clutter.EVENT_PROPAGATE;
+            }
+
+            var display = window.get_display ();
+            var sprite = Utils.get_clutter_backend_from_display (display).get_pointer_sprite (display.get_compositor ().get_stage ());
+            window.begin_grab_op (op, sprite, display.get_current_time (), null);
+            return Clutter.EVENT_STOP;
+        }
     }
 
     /** One of close, minimize and maximize, drawn like a symbolic icon in a windowcontrols button. */
