@@ -9,22 +9,20 @@
 
   <icon type="stock">preferences-desktop-workspaces</icon>
   <name>Multitasking &amp; Window Management</name>
-  <summary>A window &amp; compositing manager for Pantheon</summary>
+  <summary>A window &amp; compositing manager for Oculus Desktop</summary>
   <description>
-    <p>A window &amp; compositing manager based on libmutter and designed by elementary for use with Pantheon.</p>
+    <p>A window &amp; compositing manager based on libmutter and for use with Oculus Desktop.</p>
+    <p>Based on upstream work by elementary, Inc.</p>
   </description>
 
-  <url type="homepage">https://elementary.io/</url>
-  <url type="bugtracker">https://github.com/elementary/gala/issues</url>
-  <url type="donation">https://elementary.io/get-involved#funding</url>
-  <url type="help">https://github.com/elementary/gala/discussions/categories/q-a</url>
-  <url type="translate">https://l10n.elementary.io/engage/desktop/</url>
+  <url type="homepage">https://oculusdesktop.com/</url>
+  <url type="bugtracker">https://github.com/oculus-desktop/os-image/issues</url>
+  <url type="help">https://oculusdesktop.com/help</url>
 
-  <developer id="org.elementaryos">
-    <name>elementary, Inc.</name>
+  <developer id="com.oculusdesktop">
+    <name>Oculus Desktop Project</name>
   </developer>
-  <project_group>elementary</project_group>
-  <update_contact>contact_at_elementary.io</update_contact>
+  <project_group>Oculus Desktop</project_group>
 
   <releases>
     <release version="8.6.2" date="2026-10-10" urgency="medium">
@@ -36,10 +34,10 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2934">Receiving a dialog/popup in an inactive workspace causes a crash</issue>
-        <issue url="https://github.com/elementary/gala/issues/2842">Crash in clutter_actor_child_model__items_changed after opening export dialog in GIMP</issue>
-        <issue url="https://github.com/elementary/gala/issues/1454">'"Window" is not responding' dialog does stay when triggering program is already closed</issue>
-        <issue url="https://github.com/elementary/gala/issues/2453">Wait/Force Quit dialog keeps appearing after app has become responsive and can cause a system crash</issue>
+        <issue>Receiving a dialog/popup in an inactive workspace causes a crash</issue>
+        <issue>Crash in clutter_actor_child_model__items_changed after opening export dialog in GIMP</issue>
+        <issue>'"Window" is not responding' dialog does stay when triggering program is already closed</issue>
+        <issue>Wait/Force Quit dialog keeps appearing after app has become responsive and can cause a system crash</issue>
       </issues>
     </release>
 
@@ -52,7 +50,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2919">Recurring gala segfault in meta_window_get_buffer_rect</issue>
+        <issue>Recurring gala segfault in meta_window_get_buffer_rect</issue>
       </issues>
     </release>
 
@@ -69,8 +67,8 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2727">Task switcher is very sensitive to mouse movement</issue>
-        <issue url="https://github.com/elementary/gala/issues/824">"Current window" doesn't include children like popovers</issue>
+        <issue>Task switcher is very sensitive to mouse movement</issue>
+        <issue>"Current window" doesn't include children like popovers</issue>
       </issues>
     </release>
 
@@ -83,7 +81,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2839">Semi-crash crash when alt-tabbing from secondary monitor to the first</issue>
+        <issue>Semi-crash crash when alt-tabbing from secondary monitor to the first</issue>
       </issues>
     </release>
 
@@ -95,13 +93,13 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/1026">3/4 finger over-swiping down on the desktop should zoom the wallpaper a bit</issue>
-        <issue url="https://github.com/elementary/gala/issues/2648">Pressing Esc doesn't close multitasking view</issue>
-        <issue url="https://github.com/elementary/gala/issues/2651">Cannot select window by keyboard in multitasking view after workspace switching </issue>
-        <issue url="https://github.com/elementary/gala/issues/2696">There is a transparent overlay window/object that prevents interaction with whatever is underneath it</issue>
-        <issue url="https://github.com/elementary/gala/issues/2701">Moving away the only window of a workspace makes an unexpected workspace switch</issue>
-        <issue url="https://github.com/elementary/gala/issues/2724">When using wl-copy/wl-paste (wl-clipboard) the dock shows up although Terminal is maximized</issue>
-        <issue url="https://github.com/elementary/gala/issues/2814">Crash in meta_window_get_buffer_rect after switching workspace</issue>
+        <issue>3/4 finger over-swiping down on the desktop should zoom the wallpaper a bit</issue>
+        <issue>Pressing Esc doesn't close multitasking view</issue>
+        <issue>Cannot select window by keyboard in multitasking view after workspace switching </issue>
+        <issue>There is a transparent overlay window/object that prevents interaction with whatever is underneath it</issue>
+        <issue>Moving away the only window of a workspace makes an unexpected workspace switch</issue>
+        <issue>When using wl-copy/wl-paste (wl-clipboard) the dock shows up although Terminal is maximized</issue>
+        <issue>Crash in meta_window_get_buffer_rect after switching workspace</issue>
       </issues>
     </release>
 
@@ -113,9 +111,9 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2717">Flicker when focusing window from overview with Reduce Motion enabled</issue>
-        <issue url="https://github.com/elementary/gala/issues/2767">Pinch gestures are switching between workspaces instead of zooming</issue>
-        <issue url="https://github.com/elementary/gala/issues/2768">Can't fullscreen video's from Firefox</issue>
+        <issue>Flicker when focusing window from overview with Reduce Motion enabled</issue>
+        <issue>Pinch gestures are switching between workspaces instead of zooming</issue>
+        <issue>Can't fullscreen video's from Firefox</issue>
       </issues>
     </release>
 
@@ -128,14 +126,14 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2746">6th and 13th key press of Alt+Tab have a bug</issue>
-        <issue url="https://github.com/elementary/gala/issues/2742">Screenshot inaccurately represents Dock background appearance</issue>
-        <issue url="https://github.com/elementary/gala/issues/2657">Window icons missing in the Show All Windows overview</issue>
-        <issue url="https://github.com/elementary/gala/issues/2675">Blur behind modal shell protocol</issue>
-        <issue url="https://github.com/elementary/gala/issues/2676">Window selection from dock overview doesn't focus the chosen window</issue>
-        <issue url="https://github.com/elementary/gala/issues/2685">Move to new workspace on fullscreen not working</issue>
-        <issue url="https://github.com/elementary/gala/issues/2696">There is a transparent overlay window/object that prevents interaction with whatever is underneath it</issue>
-        <issue url="https://github.com/elementary/dock/issues/537">Dock invisible</issue>
+        <issue>6th and 13th key press of Alt+Tab have a bug</issue>
+        <issue>Screenshot inaccurately represents Dock background appearance</issue>
+        <issue>Window icons missing in the Show All Windows overview</issue>
+        <issue>Blur behind modal shell protocol</issue>
+        <issue>Window selection from dock overview doesn't focus the chosen window</issue>
+        <issue>Move to new workspace on fullscreen not working</issue>
+        <issue>There is a transparent overlay window/object that prevents interaction with whatever is underneath it</issue>
+        <issue>Dock invisible</issue>
       </issues>
     </release>
 
@@ -149,17 +147,17 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/450">Dim the background when the authentication dialogue is open</issue>
-        <issue url="https://github.com/elementary/gala/issues/2412">Multitasking View is oversized with fractional scaling</issue>
-        <issue url="https://github.com/elementary/gala/issues/2526">Windows positoined outside the viewport</issue>
-        <issue url="https://github.com/elementary/gala/issues/2552">Windows placed in undisplayed area</issue>
-        <issue url="https://github.com/elementary/gala/issues/2620">Reduce Motion breaks multitouch gestures: no live feedback, “teleporting” transitions</issue>
-        <issue url="https://github.com/elementary/gala/issues/2624">Chrome window moves at the start of entering the multitasking view with non-standard text size</issue>
-        <issue url="https://github.com/elementary/gala/issues/2627">Dialogs get restored at unreasonable sizes</issue>
-        <issue url="https://github.com/elementary/gala/issues/2630">The Dock does not hide when any app window is maximized</issue>
-        <issue url="https://github.com/elementary/gala/issues/2632">Windows switcher gesture overshoot</issue>
-        <issue url="https://github.com/elementary/gala/issues/2633">Three finger swipes in different directions sometimes collide</issue>
-        <issue url="https://github.com/elementary/gala/issues/2638">Additional "Reduce Motion" Side Effect</issue>
+        <issue>Dim the background when the authentication dialogue is open</issue>
+        <issue>Multitasking View is oversized with fractional scaling</issue>
+        <issue>Windows positoined outside the viewport</issue>
+        <issue>Windows placed in undisplayed area</issue>
+        <issue>Reduce Motion breaks multitouch gestures: no live feedback, “teleporting” transitions</issue>
+        <issue>Chrome window moves at the start of entering the multitasking view with non-standard text size</issue>
+        <issue>Dialogs get restored at unreasonable sizes</issue>
+        <issue>The Dock does not hide when any app window is maximized</issue>
+        <issue>Windows switcher gesture overshoot</issue>
+        <issue>Three finger swipes in different directions sometimes collide</issue>
+        <issue>Additional "Reduce Motion" Side Effect</issue>
       </issues>
     </release>
 
@@ -176,25 +174,25 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/335">Close button isn't always on top</issue>
-        <issue url="https://github.com/elementary/gala/issues/501">Tiled and maximized widows show different behaviour on wingpanel when in front of fullscreen windows</issue>
-        <issue url="https://github.com/elementary/gala/issues/1385">Urgent notifications can get offset</issue>
-        <issue url="https://github.com/elementary/gala/issues/1998">Blur Behind</issue>
-        <issue url="https://github.com/elementary/gala/issues/2057">Trying to change desktop bg to a color don´t work</issue>
-        <issue url="https://github.com/elementary/gala/issues/2071">Dock overlapping right-click menu on elementary OS 8</issue>
-        <issue url="https://github.com/elementary/gala/issues/2079">Gala app icon shows up in Dock briefly</issue>
-        <issue url="https://github.com/elementary/gala/issues/2333">Wingpanel crashes than reappears in the middle of the screen</issue>
-        <issue url="https://github.com/elementary/gala/issues/2399">Horizontal swipe to switch workspace no longer follows natural scrolling setting</issue>
-        <issue url="https://github.com/elementary/gala/issues/2444">Multitasking view - wrong animation with multiple monitors</issue>
-        <issue url="https://github.com/elementary/gala/issues/2445">Multitasking view - window preview sometimes disappears</issue>
-        <issue url="https://github.com/elementary/gala/issues/2451">Windows get burned onto the screen when "Reduce Motion" is on in Secure Session</issue>
-        <issue url="https://github.com/elementary/gala/issues/2454">Right-click menu in wrong location with 2x DPI setting</issue>
-        <issue url="https://github.com/elementary/gala/issues/2489">Flatpaks don't open upon switching from Secure to Classic: DISPLAY not set</issue>
-        <issue url="https://github.com/elementary/gala/issues/2507">Logs filled with assertion fails / failure messages</issue>
-        <issue url="https://github.com/elementary/gala/issues/2515">Main window is being resized to dialog/child window size after reopen</issue>
-        <issue url="https://github.com/elementary/gala/issues/2530">Freezing minimized windows</issue>
-        <issue url="https://github.com/elementary/dock/issues/479">Dock is shown over fullscreen apps</issue>
-        <issue url="https://github.com/elementary/wingpanel/issues/639">Wingpanel starts at middle of the screen</issue>
+        <issue>Close button isn't always on top</issue>
+        <issue>Tiled and maximized widows show different behaviour on wingpanel when in front of fullscreen windows</issue>
+        <issue>Urgent notifications can get offset</issue>
+        <issue>Blur Behind</issue>
+        <issue>Trying to change desktop bg to a color don´t work</issue>
+        <issue>Dock overlapping right-click menu on elementary OS 8</issue>
+        <issue>Gala app icon shows up in Dock briefly</issue>
+        <issue>Wingpanel crashes than reappears in the middle of the screen</issue>
+        <issue>Horizontal swipe to switch workspace no longer follows natural scrolling setting</issue>
+        <issue>Multitasking view - wrong animation with multiple monitors</issue>
+        <issue>Multitasking view - window preview sometimes disappears</issue>
+        <issue>Windows get burned onto the screen when "Reduce Motion" is on in Secure Session</issue>
+        <issue>Right-click menu in wrong location with 2x DPI setting</issue>
+        <issue>Flatpaks don't open upon switching from Secure to Classic: DISPLAY not set</issue>
+        <issue>Logs filled with assertion fails / failure messages</issue>
+        <issue>Main window is being resized to dialog/child window size after reopen</issue>
+        <issue>Freezing minimized windows</issue>
+        <issue>Dock is shown over fullscreen apps</issue>
+        <issue>Wingpanel starts at middle of the screen</issue>
       </issues>
     </release>
 
@@ -206,7 +204,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2458">Gala still segfaults while closing LibreOffice windows</issue>
+        <issue>Gala still segfaults while closing LibreOffice windows</issue>
       </issues>
     </release>
 
@@ -218,10 +216,10 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/1264">Applications menu opened but hidden in full screen mode</issue>
-        <issue url="https://github.com/elementary/gala/issues/2438">Gala randomly segfaults while closing Libreoffice windows</issue>
-        <issue url="https://github.com/elementary/gala/issues/2450">Apps not being brought to front</issue>
-        <issue url="https://github.com/elementary/dock/issues/310">Some apps are not showing up in the dock</issue>
+        <issue>Applications menu opened but hidden in full screen mode</issue>
+        <issue>Gala randomly segfaults while closing Libreoffice windows</issue>
+        <issue>Apps not being brought to front</issue>
+        <issue>Some apps are not showing up in the dock</issue>
       </issues>
     </release>
 
@@ -233,21 +231,21 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/dock/issues/68">Cannot move window to display below dock.</issue>
-        <issue url="https://github.com/elementary/dock/issues/425">Improper dock behaviour when it hides on vertically stacked monitors</issue>
-        <issue url="https://github.com/elementary/gala/issues/76">PIP: Grabbing an area too close to a Gtk3 window only grabs it's shadow</issue>
-        <issue url="https://github.com/elementary/gala/issues/132">Closing last window in the window overview doesn't close it</issue>
-        <issue url="https://github.com/elementary/gala/issues/340">"Move to left workspace" is a no-op on left-most workspace</issue>
-        <issue url="https://github.com/elementary/gala/issues/2060">Gala.ShadowEffect has performance issues</issue>
-        <issue url="https://github.com/elementary/gala/issues/2424">Mouse pointer often stuck between displays when external display is the primary display and is arranged above built-in display</issue>
-        <issue url="https://github.com/elementary/gala/issues/2230">Multitasking view background clipped when using multiple monitors above each other</issue>
-        <issue url="https://github.com/elementary/gala/issues/2263">Prevent windows from breaking workflow</issue>
-        <issue url="https://github.com/elementary/gala/issues/2400">Switching workspaces makes the windows move down with multiple monitors</issue>
-        <issue url="https://github.com/elementary/gala/issues/2401">Context menus appear at the top left corner of the secondary monitor</issue>
-        <issue url="https://github.com/elementary/gala/issues/2409">Windows sometimes get stuck in an un-interactive state after using gestures to switch workspaces</issue>
-        <issue url="https://github.com/elementary/gala/issues/2410">Window position not restored correctly when going back from fullscreen</issue>
-        <issue url="https://github.com/elementary/gala/issues/2414">During workspace switch, windows on secondary display aren't shown</issue>
-        <issue url="https://github.com/elementary/gala/issues/2415">Wrong animation origin for windows on display 2 on workspace overview</issue>
+        <issue>Cannot move window to display below dock.</issue>
+        <issue>Improper dock behaviour when it hides on vertically stacked monitors</issue>
+        <issue>PIP: Grabbing an area too close to a Gtk3 window only grabs it's shadow</issue>
+        <issue>Closing last window in the window overview doesn't close it</issue>
+        <issue>"Move to left workspace" is a no-op on left-most workspace</issue>
+        <issue>Gala.ShadowEffect has performance issues</issue>
+        <issue>Mouse pointer often stuck between displays when external display is the primary display and is arranged above built-in display</issue>
+        <issue>Multitasking view background clipped when using multiple monitors above each other</issue>
+        <issue>Prevent windows from breaking workflow</issue>
+        <issue>Switching workspaces makes the windows move down with multiple monitors</issue>
+        <issue>Context menus appear at the top left corner of the secondary monitor</issue>
+        <issue>Windows sometimes get stuck in an un-interactive state after using gestures to switch workspaces</issue>
+        <issue>Window position not restored correctly when going back from fullscreen</issue>
+        <issue>During workspace switch, windows on secondary display aren't shown</issue>
+        <issue>Wrong animation origin for windows on display 2 on workspace overview</issue>
       </issues>
     </release>
 
@@ -259,7 +257,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2387">Update broke secondary display workspace</issue>
+        <issue>Update broke secondary display workspace</issue>
       </issues>
     </release>
 
@@ -271,9 +269,9 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2322">Workspace Switch</issue>
-        <issue url="https://github.com/elementary/gala/issues/2357">Very rough shadows around the workspace switcher in HiDPI mode.</issue>
-        <issue url="https://github.com/elementary/gala/issues/2380">ShadowEffect: corner radius doesn't use monitor scale</issue>
+        <issue>Workspace Switch</issue>
+        <issue>Very rough shadows around the workspace switcher in HiDPI mode.</issue>
+        <issue>ShadowEffect: corner radius doesn't use monitor scale</issue>
       </issues>
     </release>
 
@@ -288,25 +286,25 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/137">Send a persistent notification after taking a screenshot</issue>
-        <issue url="https://github.com/elementary/gala/issues/321">Use org.gnome.desktop.interface enable-animations</issue>
-        <issue url="https://github.com/elementary/gala/issues/544">Multitasking View. Wingpanel shows for brief moment if a fullscreen wokspace is selected after coming from a wokspace that shows the wingpanel.</issue>
-        <issue url="https://github.com/elementary/gala/issues/823">Check for redacted font</issue>
-        <issue url="https://github.com/elementary/gala/issues/898">Super+Number. When workspace doesn't exist, switch to last workspace instead.</issue>
-        <issue url="https://github.com/elementary/gala/issues/1121">Postman app is captured partially (and without a shadow)</issue>
-        <issue url="https://github.com/elementary/gala/issues/1202">Touchpad desktop switching gesture is sometimes unresponsive</issue>
-        <issue url="https://github.com/elementary/gala/issues/1235">Overview window title should follow keyboard focus</issue>
-        <issue url="https://github.com/elementary/gala/issues/1661">Better post-screenshot animation</issue>
-        <issue url="https://github.com/elementary/gala/issues/2114">Wrong context menu placement</issue>
-        <issue url="https://github.com/elementary/gala/issues/2172">Override redirect Popup menu type window under Xwayland can not be displayed on the second XMapWindow</issue>
-        <issue url="https://github.com/elementary/gala/issues/2199">Swiping in the multitasking view can close applications</issue>
-        <issue url="https://github.com/elementary/gala/issues/2260">Ghost of window on another workspace appears when cancelling workspace swipe</issue>
-        <issue url="https://github.com/elementary/gala/issues/2267">Dock crash may crash Gala</issue>
-        <issue url="https://github.com/elementary/gala/issues/2279">Can't reveal dock when animations are disabled</issue>
-        <issue url="https://github.com/elementary/gala/issues/2294">Unlocking firewall settings leads to crash</issue>
-        <issue url="https://github.com/elementary/gala/issues/2341">Lutris Flatpak crashes gala with GE setup</issue>
-        <issue url="https://github.com/elementary/gala/issues/2366">Menus only show once</issue>
-        <issue url="https://github.com/elementary/portals/issues/97">False detection of "background activity" for some Flatpak apps</issue>
+        <issue>Send a persistent notification after taking a screenshot</issue>
+        <issue>Use org.gnome.desktop.interface enable-animations</issue>
+        <issue>Multitasking View. Wingpanel shows for brief moment if a fullscreen wokspace is selected after coming from a wokspace that shows the wingpanel.</issue>
+        <issue>Check for redacted font</issue>
+        <issue>Super+Number. When workspace doesn't exist, switch to last workspace instead.</issue>
+        <issue>Postman app is captured partially (and without a shadow)</issue>
+        <issue>Touchpad desktop switching gesture is sometimes unresponsive</issue>
+        <issue>Overview window title should follow keyboard focus</issue>
+        <issue>Better post-screenshot animation</issue>
+        <issue>Wrong context menu placement</issue>
+        <issue>Override redirect Popup menu type window under Xwayland can not be displayed on the second XMapWindow</issue>
+        <issue>Swiping in the multitasking view can close applications</issue>
+        <issue>Ghost of window on another workspace appears when cancelling workspace swipe</issue>
+        <issue>Dock crash may crash Gala</issue>
+        <issue>Can't reveal dock when animations are disabled</issue>
+        <issue>Unlocking firewall settings leads to crash</issue>
+        <issue>Lutris Flatpak crashes gala with GE setup</issue>
+        <issue>Menus only show once</issue>
+        <issue>False detection of "background activity" for some Flatpak apps</issue>
       </issues>
     </release>
 
@@ -321,23 +319,23 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/397">Prevent PIP overlapping wingpanel?</issue>
-        <issue url="https://github.com/elementary/gala/issues/551">Return to original workspace if a fullscreen window is closed and there is no more windows open</issue>
-        <issue url="https://github.com/elementary/gala/issues/815">Zoom with Super + Scroll</issue>
-        <issue url="https://github.com/elementary/gala/issues/857">Toggling the active window's maximization state during multitasking view messes up the window preview size</issue>
-        <issue url="https://github.com/elementary/gala/issues/1178">Workspace Switching with Keyboard (meta) + Mouse scroll</issue>
-        <issue url="https://github.com/elementary/gala/issues/1967">Some apps ignore HiDPI mode</issue>
-        <issue url="https://github.com/elementary/gala/issues/1986">Does not return to the first virtual desktop after exiting fullscreen mode.</issue>
-        <issue url="https://github.com/elementary/gala/issues/2088">Invisible window clones</issue>
-        <issue url="https://github.com/elementary/gala/issues/2102">Notifications sometimes result in segfault</issue>
-        <issue url="https://github.com/elementary/gala/issues/2113">gnome-session-x11-services-ready.target isn't started on Wayland session</issue>
-        <issue url="https://github.com/elementary/gala/issues/2131">Unthemed cursor style and glitchy menus on some applications</issue>
-        <issue url="https://github.com/elementary/gala/issues/2154">Windows do not display correctly after moving between workspaces</issue>
-        <issue url="https://github.com/elementary/gala/issues/2159">Crash when moving windows between workspaces and using gestures to switch</issue>
-        <issue url="https://github.com/elementary/gala/issues/2169">Text UI based Scaling: Tiny Titlebars in XWayland Apps</issue>
-        <issue url="https://github.com/elementary/gala/issues/2170">Don’t show app icons in app window spread</issue>
-        <issue url="https://github.com/elementary/gala/issues/2171">PiP dragging doesn't start until after mouse is released</issue>
-        <issue url="https://github.com/elementary/gala/issues/2175">Gala crashes when receiving a notification while switching workspaces</issue>
+        <issue>Prevent PIP overlapping wingpanel?</issue>
+        <issue>Return to original workspace if a fullscreen window is closed and there is no more windows open</issue>
+        <issue>Zoom with Super + Scroll</issue>
+        <issue>Toggling the active window's maximization state during multitasking view messes up the window preview size</issue>
+        <issue>Workspace Switching with Keyboard (meta) + Mouse scroll</issue>
+        <issue>Some apps ignore HiDPI mode</issue>
+        <issue>Does not return to the first virtual desktop after exiting fullscreen mode.</issue>
+        <issue>Invisible window clones</issue>
+        <issue>Notifications sometimes result in segfault</issue>
+        <issue>gnome-session-x11-services-ready.target isn't started on Wayland session</issue>
+        <issue>Unthemed cursor style and glitchy menus on some applications</issue>
+        <issue>Windows do not display correctly after moving between workspaces</issue>
+        <issue>Crash when moving windows between workspaces and using gestures to switch</issue>
+        <issue>Text UI based Scaling: Tiny Titlebars in XWayland Apps</issue>
+        <issue>Don’t show app icons in app window spread</issue>
+        <issue>PiP dragging doesn't start until after mouse is released</issue>
+        <issue>Gala crashes when receiving a notification while switching workspaces</issue>
       </issues>
     </release>
 
@@ -350,7 +348,7 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/2101">Dock interacts with the mouse even with the window overlapping</issue>
+        <issue>Dock interacts with the mouse even with the window overlapping</issue>
       </issues>
     </release>
 
@@ -362,10 +360,10 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/dock/issues/300">Slight timeout before hiding dock again</issue>
-        <issue url="https://github.com/elementary/dock/issues/309">Dock doesn't disappear with two tiled maximised windows</issue>
-        <issue url="https://github.com/elementary/gala/issues/1960">Multitasking view doesn't respond to touchscreen events</issue>
-        <issue url="https://github.com/elementary/gala/issues/2064">Multitasking view on wayland gets stuck grabbing window</issue>
+        <issue>Slight timeout before hiding dock again</issue>
+        <issue>Dock doesn't disappear with two tiled maximised windows</issue>
+        <issue>Multitasking view doesn't respond to touchscreen events</issue>
+        <issue>Multitasking view on wayland gets stuck grabbing window</issue>
       </issues>
     </release>
 
@@ -377,12 +375,12 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/1737">Cursor only visible in window screenshots</issue>
-        <issue url="https://github.com/elementary/gala/issues/1898">wayland: opening windows when overview is opened breaks a lot</issue>
-        <issue url="https://github.com/elementary/gala/issues/2053">Window renders black</issue>
-        <issue url="https://github.com/elementary/gala/issues/2067">Terminal and System Settings have generic icon in multitasking view on Wayland</issue>
-        <issue url="https://github.com/elementary/gala/issues/2083">Autohide is too sensitive</issue>
-        <issue url="https://github.com/elementary/dock/issues/78">Touch support - getting the dock to display when hidden</issue>
+        <issue>Cursor only visible in window screenshots</issue>
+        <issue>wayland: opening windows when overview is opened breaks a lot</issue>
+        <issue>Window renders black</issue>
+        <issue>Terminal and System Settings have generic icon in multitasking view on Wayland</issue>
+        <issue>Autohide is too sensitive</issue>
+        <issue>Touch support - getting the dock to display when hidden</issue>
       </issues>
     </release>
 
@@ -396,9 +394,9 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/wingpanel/issues/540">Struts aren't updated on DPI change</issue>
-        <issue url="https://github.com/elementary/gala/issues/1052">Workspace doesn't switch automatically when invoke app from different workspace</issue>
-        <issue url="https://github.com/elementary/gala/issues/1301">Make Window Switcher accessible</issue>
+        <issue>Struts aren't updated on DPI change</issue>
+        <issue>Workspace doesn't switch automatically when invoke app from different workspace</issue>
+        <issue>Make Window Switcher accessible</issue>
       </issues>
     </release>
 
@@ -412,34 +410,34 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/6">Can't navigate open windows with keyboard when doing Super+A</issue>
-        <issue url="https://github.com/elementary/gala/issues/271">RDNN GSettings</issue>
-        <issue url="https://github.com/elementary/gala/issues/297">Add an API to remember window position</issue>
-        <issue url="https://github.com/elementary/gala/issues/348">UX: It's too easy to trigger the action "Close All Windows in Workspace" when switching between workspaces with mouse</issue>
-        <issue url="https://github.com/elementary/gala/issues/765">The notifications appear on the right side, they should be in Arabic on the left</issue>
-        <issue url="https://github.com/elementary/gala/issues/927">Workspace bump animation on non-primary display</issue>
-        <issue url="https://github.com/elementary/gala/issues/979">Add gesture to switch between windows on a touchpad</issue>
-        <issue url="https://github.com/elementary/gala/issues/1287">Visual artifacts when swiping workspaces with touchpad</issue>
-        <issue url="https://github.com/elementary/gala/issues/1317">Add a Gesture option to scroll and switch between open windows, similar to Alt Tab</issue>
-        <issue url="https://github.com/elementary/gala/issues/1377">API for launching or switching a particular app ID</issue>
-        <issue url="https://github.com/elementary/gala/issues/1545">Draw rounded corners on workspaces in multitasking view</issue>
-        <issue url="https://github.com/elementary/gala/issues/1648">Option to Disable/Enable Hot Corners</issue>
-        <issue url="https://github.com/elementary/gala/issues/1657">Window switcher mouse interaction issue</issue>
-        <issue url="https://github.com/elementary/gala/issues/1727">opening multitasking view can crash gala</issue>
-        <issue url="https://github.com/elementary/gala/issues/1796">Blur wallpaper behind multitasking view</issue>
-        <issue url="https://github.com/elementary/gala/issues/1799">Last gap in the rightmost workspace has it size doubled when revealed using gestures</issue>
-        <issue url="https://github.com/elementary/gala/issues/1813">Primary monitor grey background</issue>
-        <issue url="https://github.com/elementary/gala/issues/1815">Grey lines on primary monitor top and bottom</issue>
-        <issue url="https://github.com/elementary/gala/issues/1823">API for display labels</issue>
-        <issue url="https://github.com/elementary/gala/issues/1824">add support for libmutter-14</issue>
-        <issue url="https://github.com/elementary/gala/issues/1826">Missing gala-daemon systemd service</issue>
-        <issue url="https://github.com/elementary/gala/issues/1834">WindowSwitcher doesn't use accent color anymore</issue>
-        <issue url="https://github.com/elementary/gala/issues/1841">Changing wallpaper makes the background go grey</issue>
-        <issue url="https://github.com/elementary/gala/issues/1961">Crash</issue>
-        <issue url="https://github.com/elementary/gala/issues/1965">Launch Dock on X11</issue>
-        <issue url="https://github.com/elementary/gala/issues/1978">Bounce window when focusing an already focused window</issue>
-        <issue url="https://github.com/elementary/gala/issues/2011">Meta.Window.begin_grab_op is broken</issue>
-        <issue url="https://github.com/elementary/gala/issues/2014">Taking screenshots is completely broken</issue>
+        <issue>Can't navigate open windows with keyboard when doing Super+A</issue>
+        <issue>RDNN GSettings</issue>
+        <issue>Add an API to remember window position</issue>
+        <issue>UX: It's too easy to trigger the action "Close All Windows in Workspace" when switching between workspaces with mouse</issue>
+        <issue>The notifications appear on the right side, they should be in Arabic on the left</issue>
+        <issue>Workspace bump animation on non-primary display</issue>
+        <issue>Add gesture to switch between windows on a touchpad</issue>
+        <issue>Visual artifacts when swiping workspaces with touchpad</issue>
+        <issue>Add a Gesture option to scroll and switch between open windows, similar to Alt Tab</issue>
+        <issue>API for launching or switching a particular app ID</issue>
+        <issue>Draw rounded corners on workspaces in multitasking view</issue>
+        <issue>Option to Disable/Enable Hot Corners</issue>
+        <issue>Window switcher mouse interaction issue</issue>
+        <issue>opening multitasking view can crash gala</issue>
+        <issue>Blur wallpaper behind multitasking view</issue>
+        <issue>Last gap in the rightmost workspace has it size doubled when revealed using gestures</issue>
+        <issue>Primary monitor grey background</issue>
+        <issue>Grey lines on primary monitor top and bottom</issue>
+        <issue>API for display labels</issue>
+        <issue>add support for libmutter-14</issue>
+        <issue>Missing gala-daemon systemd service</issue>
+        <issue>WindowSwitcher doesn't use accent color anymore</issue>
+        <issue>Changing wallpaper makes the background go grey</issue>
+        <issue>Crash</issue>
+        <issue>Launch Dock on X11</issue>
+        <issue>Bounce window when focusing an already focused window</issue>
+        <issue>Meta.Window.begin_grab_op is broken</issue>
+        <issue>Taking screenshots is completely broken</issue>
       </issues>
     </release>
 
@@ -455,16 +453,16 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/506">After login there is always 2 unpopulated workspaces open.</issue>
-        <issue url="https://github.com/elementary/gala/issues/695">Wrong workspaces behavior</issue>
-        <issue url="https://github.com/elementary/gala/issues/1109">Use gestures for "move to workspace"</issue>
-        <issue url="https://github.com/elementary/gala/issues/1261">Alt + Shift unnecessarily blocked when there is only one keyboard layout</issue>
-        <issue url="https://github.com/elementary/gala/issues/1518">Multitasking view breaks when switching displays &amp; strange Wingpanel position</issue>
-        <issue url="https://github.com/elementary/gala/issues/1750">Disconnecting external monitor breaks the multi-tasking view</issue>
-        <issue url="https://github.com/elementary/gala/issues/1753">Workspace wallpaper's aspect ratio with different monitors</issue>
-        <issue url="https://github.com/elementary/gala/discussions/1764">Counter Strike 2 causes segfault in libmutter on exit</issue>
-        <issue url="https://github.com/elementary/gala/issues/1774">Scheduled switch to dark style does not dim the wallpaper after cold reboot on elementary OS 7.1</issue>
-        <issue url="https://github.com/elementary/gala/issues/1783">Notifications appear in the middle of the screen</issue>
+        <issue>After login there is always 2 unpopulated workspaces open.</issue>
+        <issue>Wrong workspaces behavior</issue>
+        <issue>Use gestures for "move to workspace"</issue>
+        <issue>Alt + Shift unnecessarily blocked when there is only one keyboard layout</issue>
+        <issue>Multitasking view breaks when switching displays &amp; strange Wingpanel position</issue>
+        <issue>Disconnecting external monitor breaks the multi-tasking view</issue>
+        <issue>Workspace wallpaper's aspect ratio with different monitors</issue>
+        <issue>Counter Strike 2 causes segfault in libmutter on exit</issue>
+        <issue>Scheduled switch to dark style does not dim the wallpaper after cold reboot on elementary OS 7.1</issue>
+        <issue>Notifications appear in the middle of the screen</issue>
       </issues>
     </release>
 
@@ -477,10 +475,10 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/573">Windows that start maximized or fullscreened should respect “Move windows to a new workspace”</issue>
-        <issue url="https://github.com/elementary/gala/issues/1004">Wallpaper in workspace clone and wallpaper clone should have the same style</issue>
-        <issue url="https://github.com/elementary/gala/issues/1704">Use dark wallpaper in dark mode when available</issue>
-        <issue url="https://github.com/elementary/gala/issues/1728">invisible windows in multitasking view after workspace switch, if done quickly</issue>
+        <issue>Windows that start maximized or fullscreened should respect “Move windows to a new workspace”</issue>
+        <issue>Wallpaper in workspace clone and wallpaper clone should have the same style</issue>
+        <issue>Use dark wallpaper in dark mode when available</issue>
+        <issue>invisible windows in multitasking view after workspace switch, if done quickly</issue>
       </issues>
     </release>
 
@@ -492,83 +490,83 @@
         </ul>
       </description>
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/1331">Dialog dim won't go off on gtk app</issue>
-        <issue url="https://github.com/elementary/gala/issues/1700">PiP doesn't become visible by changing workspaces</issue>
-        <issue url="https://github.com/elementary/gala/issues/1706">Alt+Tab switcher's background is always dark</issue>
-        <issue url="https://github.com/elementary/gala/issues/1712">gala 7.1.0-1 crashes on Arch</issue>
+        <issue>Dialog dim won't go off on gtk app</issue>
+        <issue>PiP doesn't become visible by changing workspaces</issue>
+        <issue>Alt+Tab switcher's background is always dark</issue>
+        <issue>gala 7.1.0-1 crashes on Arch</issue>
       </issues>
     </release>
 
     <release version="7.1.0" date="2023-06-26" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/1091">Accessibility grayscale and colourblind filters</issue>
+        <issue>Accessibility grayscale and colourblind filters</issue>
       </issues>
     </release>
 
     <release version="7.0.3" date="2023-05-01" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/124">Navigate with arrow keys while holding ALT+TAB</issue>
-        <issue url="https://github.com/elementary/gala/issues/508">Multitasking View open/close doesn't respect animations key</issue>
-        <issue url="https://github.com/elementary/gala/issues/536">Enable "Alt + ~" to switch between windows of the same application</issue>
-        <issue url="https://github.com/elementary/gala/issues/1343">Minimizing a single open application and then immediately doing alt+tab breaks the switcher and the session</issue>
-        <issue url="https://github.com/elementary/gala/issues/1355">Issue with rounded corners of window switcher</issue>
-        <issue url="https://github.com/elementary/gala/issues/1547">Window switcher doesn't respect animations key</issue>
-        <issue url="https://github.com/elementary/gala/issues/1641">Docks are placed under workspaces when animating</issue>
-        <issue url="https://github.com/elementary/gala/issues/1658">Topmost window is dimmed instead of modal's parent window</issue>
+        <issue>Navigate with arrow keys while holding ALT+TAB</issue>
+        <issue>Multitasking View open/close doesn't respect animations key</issue>
+        <issue>Enable "Alt + ~" to switch between windows of the same application</issue>
+        <issue>Minimizing a single open application and then immediately doing alt+tab breaks the switcher and the session</issue>
+        <issue>Issue with rounded corners of window switcher</issue>
+        <issue>Window switcher doesn't respect animations key</issue>
+        <issue>Docks are placed under workspaces when animating</issue>
+        <issue>Topmost window is dimmed instead of modal's parent window</issue>
       </issues>
     </release>
 
     <release version="7.0.2" date="2023-04-03" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/705">Notification windows don't appear in multitasking</issue>
-        <issue url="https://github.com/elementary/gala/issues/743">Keyboard media controls do not work when in "Show all windows" view</issue>
-        <issue url="https://github.com/elementary/gala/issues/913">Holding on keyboard shortcut to activate the action only once</issue>
-        <issue url="https://github.com/elementary/gala/issues/1059">Improper animation when use Multitasking View and Show all windows one after another</issue>
-        <issue url="https://github.com/elementary/gala/issues/1089">Maximise current window hot corner shouldn't maximise every app</issue>
-        <issue url="https://github.com/elementary/gala/issues/1229">Notification bubble appears in wrong corner on one workspace</issue>
-        <issue url="https://github.com/elementary/gala/issues/1347">Parity between right-clicking titlebars/headerbars on mouse and touchpad</issue>
-        <issue url="https://github.com/elementary/gala/issues/1387">Window menu sluggish/inoperative for apps with flathub origin</issue>
-        <issue url="https://github.com/elementary/gala/issues/1566">Hotkeys are not working with non-EN keyboard layout</issue>
-        <issue url="https://github.com/elementary/gala/issues/1578">Closing a window in multitasking view closes multitasking view</issue>
-        <issue url="https://github.com/elementary/gala/issues/1584">When 2 windows are tiled and then resized, the inactive one gets glitched, leaving its full-sized picture as an artifact when minimized</issue>
-        <issue url="https://github.com/elementary/gala/issues/1607">Picture-in-Picture drag seems to snap to a grid</issue>
+        <issue>Notification windows don't appear in multitasking</issue>
+        <issue>Keyboard media controls do not work when in "Show all windows" view</issue>
+        <issue>Holding on keyboard shortcut to activate the action only once</issue>
+        <issue>Improper animation when use Multitasking View and Show all windows one after another</issue>
+        <issue>Maximise current window hot corner shouldn't maximise every app</issue>
+        <issue>Notification bubble appears in wrong corner on one workspace</issue>
+        <issue>Parity between right-clicking titlebars/headerbars on mouse and touchpad</issue>
+        <issue>Window menu sluggish/inoperative for apps with flathub origin</issue>
+        <issue>Hotkeys are not working with non-EN keyboard layout</issue>
+        <issue>Closing a window in multitasking view closes multitasking view</issue>
+        <issue>When 2 windows are tiled and then resized, the inactive one gets glitched, leaving its full-sized picture as an artifact when minimized</issue>
+        <issue>Picture-in-Picture drag seems to snap to a grid</issue>
       </issues>
     </release>
 
     <release version="7.0.1" date="2023-02-27" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/24">Workspace switching shortcuts don't work in Multitasking View</issue>
-        <issue url="https://github.com/elementary/gala/issues/410">Multimedia keys are not working within multitasking view</issue>
-        <issue url="https://github.com/elementary/gala/issues/507">Close buttons in Multitasking View don't respect animations key</issue>
-        <issue url="https://github.com/elementary/gala/issues/510">PiP doesn't respect animations key</issue>
-        <issue url="https://github.com/elementary/gala/issues/849">Picture-in-Picture area selection being offset</issue>
-        <issue url="https://github.com/elementary/gala/issues/975">Accidental middle click to close workspace</issue>
-        <issue url="https://github.com/elementary/gala/issues/1081">"Move to Workspace" window menu action doesn't match what the Keyboard Shortcut do</issue>
-        <issue url="https://github.com/elementary/gala/issues/1185">Unmaximize effect not working with mutter >= 3.38</issue>
-        <issue url="https://github.com/elementary/gala/issues/1203">Artifact around non native apps in the overview mode</issue>
-        <issue url="https://github.com/elementary/gala/issues/1478">PiP: Log spam on elementary OS 7.0</issue>
-        <issue url="https://github.com/elementary/gala/issues/1482">Duplicate "Plus" workspaces</issue>
-        <issue url="https://github.com/elementary/gala/issues/1483">Wingpanel and applications menu stretch in multitasking view</issue>
-        <issue url="https://github.com/elementary/gala/issues/1505">"Not responding" dialog and not responding app close after inactivity</issue>
-        <issue url="https://github.com/elementary/gala/issues/1517">The second time I click on a workspace, all applications in that workspace close</issue>
-        <issue url="https://github.com/elementary/gala/issues/1536">Several (un-)maximize animations are not played</issue>
-        <issue url="https://github.com/elementary/gala/pull/1554">IconGroup: Make close button respect animations key</issue>
+        <issue>Workspace switching shortcuts don't work in Multitasking View</issue>
+        <issue>Multimedia keys are not working within multitasking view</issue>
+        <issue>Close buttons in Multitasking View don't respect animations key</issue>
+        <issue>PiP doesn't respect animations key</issue>
+        <issue>Picture-in-Picture area selection being offset</issue>
+        <issue>Accidental middle click to close workspace</issue>
+        <issue>"Move to Workspace" window menu action doesn't match what the Keyboard Shortcut do</issue>
+        <issue>Unmaximize effect not working with mutter >= 3.38</issue>
+        <issue>Artifact around non native apps in the overview mode</issue>
+        <issue>PiP: Log spam on elementary OS 7.0</issue>
+        <issue>Duplicate "Plus" workspaces</issue>
+        <issue>Wingpanel and applications menu stretch in multitasking view</issue>
+        <issue>"Not responding" dialog and not responding app close after inactivity</issue>
+        <issue>The second time I click on a workspace, all applications in that workspace close</issue>
+        <issue>Several (un-)maximize animations are not played</issue>
+        <issue>IconGroup: Make close button respect animations key</issue>
       </issues>
     </release>
 
     <release version="7.0.0" date="2023-01-05" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/1456">Crash when receiving notifications</issue>
-        <issue url="https://github.com/elementary/gala/issues/1443">Window switcher shadow persists until overdrawn</issue>
-        <issue url="https://github.com/elementary/gala/issues/1484">Quickly zooming in and out breaks zoom</issue>
-        <issue url="https://github.com/elementary/gala/issues/1481">Slow workspace switching animation in Multitasking View</issue>
+        <issue>Crash when receiving notifications</issue>
+        <issue>Window switcher shadow persists until overdrawn</issue>
+        <issue>Quickly zooming in and out breaks zoom</issue>
+        <issue>Slow workspace switching animation in Multitasking View</issue>
       </issues>
     </release>
 
     <release version="6.3.3" date="2022-10-16" urgency="medium">
       <issues>
-        <issue url="https://github.com/elementary/gala/issues/1474">Can not resize Picture-in-Picture window</issue>
-        <issue url="https://github.com/elementary/gala/issues/1473">Clicking wallpaper does not quit Multitasking view</issue>
+        <issue>Can not resize Picture-in-Picture window</issue>
+        <issue>Clicking wallpaper does not quit Multitasking view</issue>
       </issues>
     </release>
 

@@ -1,7 +1,7 @@
 # Gala
-[![Translation status](https://l10n.elementary.io/widgets/desktop/-/gala/svg-badge.svg)](https://l10n.elementary.io/engage/desktop/?utm_source=widget)
+A window & compositing manager based on libmutter, for use with Oculus Desktop.
 
-A window & compositing manager based on libmutter and designed by elementary for use with Pantheon.
+Based on upstream work by elementary, Inc. ([elementary/gala](https://github.com/elementary/gala)).
 
 ## Building, Testing, and Installation
 
