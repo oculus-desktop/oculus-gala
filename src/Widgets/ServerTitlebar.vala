@@ -3,19 +3,29 @@
  *
  * Oculus Desktop: titlebar drawn by the compositor for server-side decorated windows.
  * Downstream only; see ServerDecorations.vala for why and the removal condition.
+ *
+ * Colours, radii and shadows follow the elementary GTK stylesheet (headerbar, windowcontrols, window.csd)
+ * so a decorated Qt or SDL window sits next to native Pantheon windows without looking foreign.
+ * All sizes are logical pixels: mutter lays windows out in logical coordinates and scales the result.
  */
 
-public class Gala.ServerTitlebar : Clutter.Actor {
-    private const int HEIGHT = 36;
-    private const int BUTTON_SIZE = 16;
-    private const int BUTTON_SPACING = 8;
-    private const int PADDING = 10;
+public class Gala.ServerTitlebar : Gala.CanvasActor {
+    public const int HEIGHT = 36;
+
+    private const int BUTTON_SIZE = 28;
+    private const int ICON_SIZE = 16;
+    private const int BUTTON_SPACING = 4;
+    private const int PADDING = 6;
+    private const double CORNER_RADIUS = 8;
     private const int64 DOUBLE_CLICK_MS = 400;
 
     public Meta.Window window { get; construct; }
 
     private Gala.Text title;
     private Gee.ArrayList<TitlebarButton> buttons = new Gee.ArrayList<TitlebarButton> ();
+    private Clutter.Actor shadow;
+    private RoundedCornersEffect? corners = null;
+    private unowned Clutter.Actor? surface_actor = null;
     private bool attached = false;
     private bool connected = false;
     private int64 last_press_time = 0;
@@ -27,16 +37,21 @@ public class Gala.ServerTitlebar : Clutter.Actor {
     construct {
         title = new Gala.Text () {
             ellipsize = Pango.EllipsizeMode.END,
-            line_alignment = Pango.Alignment.CENTER
+            line_alignment = Pango.Alignment.CENTER,
+            shadow_offset_y = 1,
+            bold = true
         };
         add_child (title);
 
-        foreach (var function in new Meta.ButtonFunction[] { Meta.ButtonFunction.CLOSE, Meta.ButtonFunction.MINIMIZE, Meta.ButtonFunction.MAXIMIZE }) {
-            var button = new TitlebarButton (function, BUTTON_SIZE);
+        foreach (var function in new Meta.ButtonFunction[] { CLOSE, MINIMIZE, MAXIMIZE }) {
+            var button = new TitlebarButton (function);
             button.triggered.connect (on_button);
             buttons.add (button);
             add_child (button);
         }
+
+        shadow = new Clutter.Actor ();
+        Drawing.StyleManager.get_instance ().notify["prefers-color-scheme"].connect (update);
     }
 
     private float get_window_scale () {
@@ -44,14 +59,18 @@ public class Gala.ServerTitlebar : Clutter.Actor {
         return display.get_monitor_scale (window.get_monitor ());
     }
 
-    private int get_height_px () {
-        return (int) Math.ceilf (HEIGHT * get_window_scale ());
+    private static bool is_dark () {
+        return Drawing.StyleManager.get_instance ().prefers_color_scheme == DARK;
+    }
+
+    private bool is_flush () {
+        return window.is_fullscreen () || (window.maximized_horizontally && window.maximized_vertically);
     }
 
     /** Reserves the titlebar space in the window's frame and shows the bar. */
     public void attach () {
         attached = true;
-        set_server_frame_inset (window, 0, 0, get_height_px (), 0);
+        set_server_frame_inset (window, 0, 0, HEIGHT, 0);
 
         InternalUtils.wait_for_window_actor (window, (window_actor) => {
             if (!attached) {
@@ -60,6 +79,16 @@ public class Gala.ServerTitlebar : Clutter.Actor {
 
             if (get_parent () == null) {
                 window_actor.add_child (this);
+                // The shadow goes below the surface so it only shows around the frame
+                window_actor.insert_child_below (shadow, null);
+                shadow.add_effect (new ShadowEffect ("window", get_window_scale ()));
+                surface_actor = null;
+                for (var child = window_actor.get_first_child (); child != null; child = child.get_next_sibling ()) {
+                    if (child != this && child != shadow) { // the only other child of a Wayland window actor is its surface
+                        surface_actor = child;
+                        break;
+                    }
+                }
             }
 
             if (!connected) {
@@ -70,6 +99,7 @@ public class Gala.ServerTitlebar : Clutter.Actor {
                 window.notify["title"].connect (update);
                 window.notify["appears-focused"].connect (update);
                 window.notify["maximized-horizontally"].connect (update);
+                window.notify["maximized-vertically"].connect (update);
             }
 
             update ();
@@ -86,12 +116,24 @@ public class Gala.ServerTitlebar : Clutter.Actor {
             window.notify["title"].disconnect (update);
             window.notify["appears-focused"].disconnect (update);
             window.notify["maximized-horizontally"].disconnect (update);
+            window.notify["maximized-vertically"].disconnect (update);
         }
 
         var parent = get_parent ();
         if (parent != null) {
             parent.remove_child (this);
         }
+
+        parent = shadow.get_parent ();
+        if (parent != null) {
+            parent.remove_child (shadow);
+        }
+
+        if (corners != null && surface_actor != null) {
+            surface_actor.remove_effect (corners);
+        }
+        corners = null;
+        surface_actor = null;
     }
 
     private void update () {
@@ -99,28 +141,32 @@ public class Gala.ServerTitlebar : Clutter.Actor {
             return;
         }
 
+        var flush = is_flush ();
         visible = !window.is_fullscreen ();
+        shadow.visible = !flush;
+        update_corners (flush);
 
-        var scale = get_window_scale ();
         var frame = window.get_frame_rect ();
         var buffer = window.get_buffer_rect ();
-        var height = get_height_px ();
 
         set_position (frame.x - buffer.x, frame.y - buffer.y);
-        set_size (frame.width, height);
+        set_size (frame.width, HEIGHT);
+        shadow.set_position (frame.x - buffer.x, frame.y - buffer.y);
+        shadow.set_size (frame.width, frame.height);
 
+        var dark = is_dark ();
         var focused = window.appears_focused;
-        background_color = focused ? Cogl.Color () { red = 232, green = 232, blue = 232, alpha = 255 }
-                                   : Cogl.Color () { red = 246, green = 246, blue = 246, alpha = 255 };
-        title.color = focused ? Cogl.Color () { red = 40, green = 40, blue = 40, alpha = 255 }
-                              : Cogl.Color () { red = 130, green = 130, blue = 130, alpha = 255 };
+        uint8 text_alpha = focused ? 255 : 128;
+        title.color = dark ? Cogl.Color () { red = 255, green = 255, blue = 255, alpha = text_alpha }
+                           : Cogl.Color () { red = 51, green = 51, blue = 51, alpha = text_alpha };
+        title.shadow_color = dark ? Cogl.Color () { red = 0, green = 0, blue = 0, alpha = 170 }
+                                  : Cogl.Color () { red = 255, green = 255, blue = 255, alpha = 128 };
         title.text = window.title ?? "";
 
         var layout = Meta.Prefs.get_button_layout ();
-        float left = PADDING * scale;
-        float right = frame.width - PADDING * scale;
-        float button_px = BUTTON_SIZE * scale;
-        float spacing = BUTTON_SPACING * scale;
+        float left = PADDING;
+        float right = frame.width - PADDING;
+        float top = (HEIGHT - BUTTON_SIZE) / 2;
 
         foreach (var button in buttons) {
             button.visible = false;
@@ -130,9 +176,9 @@ public class Gala.ServerTitlebar : Clutter.Actor {
             var button = button_for (function);
             if (button != null) {
                 button.visible = true;
-                button.set_scale_factor (scale);
-                button.set_position (left, (height - button_px) / 2);
-                left += button_px + spacing;
+                button.set_state (dark, focused, window.is_maximized ());
+                button.set_position (left, top);
+                left += BUTTON_SIZE + BUTTON_SPACING;
             }
         }
 
@@ -141,17 +187,75 @@ public class Gala.ServerTitlebar : Clutter.Actor {
             var button = button_for (layout.right_buttons[i]);
             if (button != null) {
                 button.visible = true;
-                button.set_scale_factor (scale);
-                right -= button_px;
-                button.set_position (right, (height - button_px) / 2);
-                right -= spacing;
+                button.set_state (dark, focused, window.is_maximized ());
+                right -= BUTTON_SIZE;
+                button.set_position (right, top);
+                right -= BUTTON_SPACING;
             }
         }
 
-        float title_x = left;
-        float title_width = float.max (right - left, 0);
-        title.set_position (title_x, (height - title.height) / 2);
-        title.width = title_width;
+        // Keep the title centred on the bar, but clear of the buttons on either side
+        float inset = float.max (left - PADDING, frame.width - PADDING - right - BUTTON_SPACING);
+        title.set_position (inset, (HEIGHT - title.height) / 2);
+        title.width = float.max (frame.width - 2 * inset, 0);
+
+        content.invalidate ();
+    }
+
+    /** Round the bottom of the client surface while floating; maximized and tiled windows stay square. */
+    private void update_corners (bool flush) {
+        if (surface_actor == null) {
+            return;
+        }
+
+        if (flush) {
+            if (corners != null) {
+                surface_actor.remove_effect (corners);
+                corners = null;
+            }
+        } else if (corners == null) {
+            corners = new RoundedCornersEffect ((int) CORNER_RADIUS, get_window_scale ()) { round_top = false };
+            surface_actor.add_effect (corners);
+        }
+    }
+
+    protected override void draw (Cairo.Context cr, int width, int height) {
+        cr.set_operator (Cairo.Operator.CLEAR);
+        cr.paint ();
+        cr.set_operator (Cairo.Operator.OVER);
+
+        var dark = is_dark ();
+        var radius = is_flush () ? 0.0 : CORNER_RADIUS;
+
+        // headerbar { background-color: @color_primary; border-radius: 0.5rem 0.5rem 0 0 }
+        cr.new_sub_path ();
+        cr.arc (radius, radius, radius, Math.PI, 3 * Math.PI / 2);
+        cr.arc (width - radius, radius, radius, 3 * Math.PI / 2, 0);
+        cr.line_to (width, height);
+        cr.line_to (0, height);
+        cr.close_path ();
+        if (dark) {
+            cr.set_source_rgb (0x2a / 255.0, 0x2a / 255.0, 0x2a / 255.0);
+        } else {
+            cr.set_source_rgb (0xdf / 255.0, 0xdf / 255.0, 0xdf / 255.0);
+        }
+        cr.fill_preserve ();
+        cr.save ();
+        cr.clip ();
+
+        // inset 0 1px 0 0 alpha(@highlight_color, 0.3) on the top edge, 0 -1px 0 0 alpha(.., 0.2) at the bottom
+        cr.set_source_rgba (1, 1, 1, 0.3);
+        cr.rectangle (0, 0, width, 1);
+        cr.fill ();
+        cr.set_source_rgba (1, 1, 1, 0.2);
+        cr.rectangle (0, height - 2, width, 1);
+        cr.fill ();
+
+        // border-bottom: 1px solid @borders
+        cr.set_source_rgba (0, 0, 0, dark ? 0.75 : 0.2);
+        cr.rectangle (0, height - 1, width, 1);
+        cr.fill ();
+        cr.restore ();
     }
 
     private TitlebarButton? button_for (Meta.ButtonFunction function) {
@@ -189,6 +293,10 @@ public class Gala.ServerTitlebar : Clutter.Actor {
     }
 
     public override bool button_press_event (Clutter.Event event) {
+        if (event.get_button () != Gdk.BUTTON_PRIMARY) {
+            return Clutter.EVENT_PROPAGATE;
+        }
+
         float ex, ey;
         event.get_coords (out ex, out ey);
         foreach (var button in buttons) {
@@ -197,10 +305,6 @@ public class Gala.ServerTitlebar : Clutter.Actor {
                 && lx >= 0 && ly >= 0 && lx <= button.width && ly <= button.height) {
                 return Clutter.EVENT_PROPAGATE; // the button's own click gesture needs the release
             }
-        }
-
-        if (event.get_button () != Gdk.BUTTON_PRIMARY) {
-            return Clutter.EVENT_PROPAGATE;
         }
 
         var now = GLib.get_monotonic_time () / 1000;
@@ -217,41 +321,120 @@ public class Gala.ServerTitlebar : Clutter.Actor {
         return Clutter.EVENT_STOP;
     }
 
-    /** One of close, minimize and maximize. */
-    private class TitlebarButton : Clutter.Actor {
+    /** One of close, minimize and maximize, drawn like a symbolic icon in a windowcontrols button. */
+    private class TitlebarButton : Gala.CanvasActor {
         public signal void triggered (int function); // a Meta.ButtonFunction; the enum has no GType
 
         public Meta.ButtonFunction function;
-        public int base_size;
 
-        private Clutter.Text glyph;
+        private Clutter.ClickGesture click;
+        private bool dark = false;
+        private bool focused = true;
+        private bool maximized = false;
 
-        public TitlebarButton (Meta.ButtonFunction function, int base_size) {
+        public TitlebarButton (Meta.ButtonFunction function) {
             Object (reactive: true);
             this.function = function;
-            this.base_size = base_size;
+            set_size (BUTTON_SIZE, BUTTON_SIZE);
 
-            glyph = new Clutter.Text ();
-            glyph.text = function == Meta.ButtonFunction.CLOSE ? "×" : (function == Meta.ButtonFunction.MINIMIZE ? "–" : "+");
-            glyph.color = Cogl.Color () { red = 60, green = 60, blue = 60, alpha = 255 };
-            add_child (glyph);
-
-            background_color = function == Meta.ButtonFunction.CLOSE
-                ? Cogl.Color () { red = 237, green = 106, blue = 94, alpha = 255 }
-                : Cogl.Color () { red = 190, green = 190, blue = 190, alpha = 255 };
-
-            var click = new Clutter.ClickGesture ();
+            click = new Clutter.ClickGesture ();
             add_action (click);
             click.recognize.connect (() => triggered ((int) function));
+            click.notify["pressed"].connect (() => content.invalidate ());
         }
 
-        public void set_scale_factor (float scale) {
-            float size = base_size * scale;
-            set_size (size, size);
-            var rounded = new RoundedCornersEffect ((int) (size / 2), scale);
-            remove_effect_by_name ("rounded");
-            add_effect_with_name ("rounded", rounded);
-            glyph.set_position ((size - glyph.width) / 2, (size - glyph.height) / 2);
+        public void set_state (bool dark, bool focused, bool maximized) {
+            if (this.dark == dark && this.focused == focused && this.maximized == maximized) {
+                return;
+            }
+
+            this.dark = dark;
+            this.focused = focused;
+            this.maximized = maximized;
+            content.invalidate ();
+        }
+
+        protected override void draw (Cairo.Context cr, int width, int height) {
+            cr.set_operator (Cairo.Operator.CLEAR);
+            cr.paint ();
+            cr.set_operator (Cairo.Operator.OVER);
+
+            // windowcontrols button:active { background: rgba(51, 51, 51, 0.15) }
+            if (click.pressed) {
+                cr.arc (width - 8.0, 8.0, 8.0, -Math.PI / 2, 0);
+                cr.arc (width - 8.0, height - 8.0, 8.0, 0, Math.PI / 2);
+                cr.arc (8.0, height - 8.0, 8.0, Math.PI / 2, Math.PI);
+                cr.arc (8.0, 8.0, 8.0, Math.PI, 3 * Math.PI / 2);
+                cr.close_path ();
+                if (dark) {
+                    cr.set_source_rgba (1, 1, 1, 0.15);
+                } else {
+                    cr.set_source_rgba (0.2, 0.2, 0.2, 0.15);
+                }
+                cr.fill ();
+            }
+
+            cr.translate ((width - ICON_SIZE) / 2.0, (height - ICON_SIZE) / 2.0);
+            cr.set_line_width (2);
+            cr.set_line_cap (Cairo.LineCap.ROUND);
+            cr.set_line_join (Cairo.LineJoin.ROUND);
+
+            // -gtk-icon-shadow: 0 1px, then the glyph itself
+            cr.save ();
+            cr.translate (0, 1);
+            cr.set_source_rgba (dark ? 0 : 1, dark ? 0 : 1, dark ? 0 : 1, dark ? 0.67 : 0.5);
+            draw_glyph (cr);
+            cr.restore ();
+
+            var alpha = focused ? 1.0 : 0.5;
+            if (dark) {
+                cr.set_source_rgba (1, 1, 1, alpha);
+            } else {
+                cr.set_source_rgba (0.2, 0.2, 0.2, alpha);
+            }
+            draw_glyph (cr);
+        }
+
+        /** Symbolic-style glyphs on a 16px grid. */
+        private void draw_glyph (Cairo.Context cr) {
+            switch (function) {
+                case CLOSE:
+                    cr.move_to (4, 4);
+                    cr.line_to (12, 12);
+                    cr.move_to (12, 4);
+                    cr.line_to (4, 12);
+                    break;
+                case MINIMIZE:
+                    cr.move_to (4, 11);
+                    cr.line_to (12, 11);
+                    break;
+                default:
+                    if (maximized) { // restore: arrows pointing at the centre
+                        cr.move_to (10, 3);
+                        cr.line_to (10, 6);
+                        cr.line_to (13, 6);
+                        cr.move_to (10, 6);
+                        cr.line_to (14, 2);
+                        cr.move_to (6, 13);
+                        cr.line_to (6, 10);
+                        cr.line_to (3, 10);
+                        cr.move_to (6, 10);
+                        cr.line_to (2, 14);
+                    } else { // maximize: arrows pointing at the corners
+                        cr.move_to (9, 3);
+                        cr.line_to (13, 3);
+                        cr.line_to (13, 7);
+                        cr.move_to (13, 3);
+                        cr.line_to (8.5, 7.5);
+                        cr.move_to (7, 13);
+                        cr.line_to (3, 13);
+                        cr.line_to (3, 9);
+                        cr.move_to (3, 13);
+                        cr.line_to (7.5, 8.5);
+                    }
+                    break;
+            }
+            cr.stroke ();
         }
     }
 }

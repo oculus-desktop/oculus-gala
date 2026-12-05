@@ -66,13 +66,17 @@ namespace Gala {
             return role_ref.get ();
         }
 
-        public void release () {
+        /**
+         * @param reset_inset false when the client is going away: its window is being torn down, and asking
+         * mutter to reconfigure it then crashes (meta_window_update_monitor on a half-destroyed window).
+         */
+        public void release (bool reset_inset) {
             if (titlebar != null) {
                 titlebar.detach ();
                 titlebar = null;
             }
 
-            if (window != null) {
+            if (reset_inset && window != null) {
                 set_server_frame_inset (window, 0, 0, 0, 0);
             }
         }
@@ -90,7 +94,7 @@ namespace Gala {
         };
 
         toplevel_decoration_interface = {
-            manager_destroy,
+            decoration_destroy,
             decoration_set_mode,
             decoration_unset_mode,
         };
@@ -107,13 +111,22 @@ namespace Gala {
         resource.destroy ();
     }
 
+    /** The client destroyed the decoration object but keeps its window: go back to no inset. */
+    private static void decoration_destroy (Wl.Client client, Wl.Resource resource) {
+        var decoration = (ToplevelDecoration?) resource.get_user_data<ToplevelDecoration> ();
+        if (decoration != null) {
+            decoration.release (true);
+        }
+        resource.destroy ();
+    }
+
     private static void unref_decoration (Wl.Resource resource) {
         var decoration = (ToplevelDecoration?) resource.get_user_data<ToplevelDecoration> ();
         if (decoration == null) {
             return;
         }
 
-        decoration.release ();
+        decoration.release (false);
         var role = decoration.get_role ();
         if (role != null) {
             role.steal_qdata<ToplevelDecoration> (decoration_quark);

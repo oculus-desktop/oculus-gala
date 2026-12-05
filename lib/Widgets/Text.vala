@@ -14,6 +14,18 @@ public class Gala.Text : Clutter.Actor {
     public Pango.Alignment line_alignment { get { return text_actor.line_alignment; } set { text_actor.line_alignment = value; }}
     public string text { get { return text_actor.text; } set { text_actor.text = value; } }
 
+    /** Oculus: bold weight, for titlebars. */
+    public bool bold {
+        set {
+            var attributes = new Pango.AttrList ();
+            if (value) {
+                attributes.insert (Pango.attr_weight_new (Pango.Weight.BOLD));
+            }
+            text_actor.attributes = attributes;
+            shadow_actor.attributes = attributes;
+        }
+    }
+
     public Cogl.Color shadow_color {
         get { return shadow_actor.color; }
         set {

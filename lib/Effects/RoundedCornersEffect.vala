@@ -18,6 +18,20 @@ public class Gala.RoundedCornersEffect : Clutter.ShaderEffect {
         }
     }
 
+    /** Oculus: false rounds only the bottom corners (surface under a compositor-drawn titlebar). */
+    private bool _round_top = true;
+    public bool round_top {
+        get {
+            return _round_top;
+        }
+        set {
+            _round_top = value;
+            if (actor != null) {
+                set_uniform_value ("round_top", _round_top ? 1 : 0);
+            }
+        }
+    }
+
     private float _monitor_scale = 1.0f;
     public float monitor_scale {
         get {
@@ -37,6 +51,7 @@ public class Gala.RoundedCornersEffect : Clutter.ShaderEffect {
         // based on shader from mutter
         uniform sampler2D tex;
         uniform int clip_radius;
+        uniform int round_top;
         uniform vec2 actor_size;
         uniform vec2 offset;
         uniform vec2 full_texture_size;
@@ -57,8 +72,12 @@ public class Gala.RoundedCornersEffect : Clutter.ShaderEffect {
             float center_bottom = actor_size.y - clip_radius;
 
             float center_y;
-            if (p.y < center_top)
+            if (p.y < center_top) {
+                // Oculus: server-side decorated windows put a titlebar above the surface, so only the bottom is rounded
+                if (round_top == 0)
+                    return 1.0;
                 center_y = center_top;
+            }
             else if (p.y > center_bottom)
                 center_y = center_bottom;
             else
@@ -136,6 +155,7 @@ public class Gala.RoundedCornersEffect : Clutter.ShaderEffect {
 
             update_clip_radius ();
             update_actor_size ();
+            set_uniform_value ("round_top", _round_top ? 1 : 0);
         }
     }
 
