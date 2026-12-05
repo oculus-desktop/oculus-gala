@@ -22,7 +22,7 @@ public class Gala.WindowStateSaver : GLib.Object {
 
         connect_to_logind.begin ();
 
-        var dir = Path.build_filename (GLib.Environment.get_user_data_dir (), "io.elementary.gala");
+        var dir = Path.build_filename (GLib.Environment.get_user_data_dir (), "com.oculusdesktop.gala");
         Posix.mkdir (dir, 0775);
         var path = Path.build_filename (dir, "windowstate.db");
         var rc = Sqlite.Database.open_v2 (path, out db);

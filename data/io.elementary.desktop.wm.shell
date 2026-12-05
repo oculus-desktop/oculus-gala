@@ -1,29 +1,29 @@
-[io.elementary.wingpanel]
-args=io.elementary.wingpanel
+[com.oculusdesktop.wingpanel]
+args=com.oculusdesktop.wingpanel
 wait-for-n-panels=1
 session-type=desktop
 
-[io.elementary.dock]
-args=io.elementary.dock
+[com.oculusdesktop.dock]
+args=com.oculusdesktop.dock
 wait-for-n-panels=1
 session-type=desktop
 
 [Greeter wingpanel]
-args=io.elementary.wingpanel;-g
+args=com.oculusdesktop.wingpanel;-g
 session-type=greeter
 
 [Greeter Session Manager]
-args=io.elementary.greeter-session-manager
+args=com.oculusdesktop.greeter-session-manager
 session-type=greeter
 
 [Greeter]
-args=io.elementary.greeter
+args=com.oculusdesktop.greeter
 session-type=greeter
 
 [Greeter Settings Daemon]
-args=io.elementary.settings-daemon
+args=com.oculusdesktop.settings-daemon
 session-type=greeter
 
 [Installer wingpanel]
-args=io.elementary.wingpanel;-g
+args=com.oculusdesktop.wingpanel;-g
 session-type=installer

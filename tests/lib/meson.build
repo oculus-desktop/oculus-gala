@@ -16,7 +16,7 @@ lib_test_sources += [
 ]
 
 lib_test_executable = executable(
-    'io.elementary.gala.lib-tests',
+    'com.oculusdesktop.gala.lib-tests',
     common_test_sources,
     lib_test_sources,
     gala_lib_sources,

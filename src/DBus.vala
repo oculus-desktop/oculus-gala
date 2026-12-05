@@ -18,10 +18,10 @@ public class Gala.DBus {
         wm = _wm;
 
         Bus.own_name (
-            SESSION, "io.elementary.gala", NONE, null,
+            SESSION, "com.oculusdesktop.gala", NONE, null,
             (connection, name) => {
                 try {
-                    connection.register_object ("/io/elementary/gala", WindowDragProvider.get_instance ());
+                    connection.register_object ("/com/oculusdesktop/gala", WindowDragProvider.get_instance ());
                 } catch (Error e) {
                     warning (e.message);
                 }
@@ -32,10 +32,10 @@ public class Gala.DBus {
         var brightness_manager = new BrightnessManager (wm.get_display ());
 
         Bus.own_name (
-            SESSION, "io.elementary.gala.BrightnessManager", NONE, null,
+            SESSION, "com.oculusdesktop.gala.BrightnessManager", NONE, null,
             (connection, name) => {
                 try {
-                    connection.register_object ("/io/elementary/gala/BrightnessManager", brightness_manager);
+                    connection.register_object ("/com/oculusdesktop/gala/BrightnessManager", brightness_manager);
                 } catch (Error e) {
                     warning (e.message);
                 }

@@ -3,7 +3,7 @@
 vrr_planner_copy = fs.copyfile('../../lib/VrrPlanner.vala', 'VrrPlanner.vala')
 
 vrr_planner_test = executable(
-    'io.elementary.gala.vrr-planner-test',
+    'com.oculusdesktop.gala.vrr-planner-test',
     'VrrPlannerTest.vala',
     vrr_planner_copy,
     dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), dependency('gee-0.8')],

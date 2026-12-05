@@ -54,13 +54,13 @@ public class Gala.WindowMenuManager : Object {
 
         menu = new Menu ();
 
-        Bus.own_name (SESSION, "io.elementary.gala.WindowMenu", NONE, null, on_name_acquired, null);
+        Bus.own_name (SESSION, "com.oculusdesktop.gala.WindowMenu", NONE, null, on_name_acquired, null);
     }
 
     private void on_name_acquired (DBusConnection connection, string name) {
         try {
-            connection.export_action_group ("/io/elementary/gala/WindowMenu", action_group);
-            connection.export_menu_model ("/io/elementary/gala/WindowMenu", menu);
+            connection.export_action_group ("/com/oculusdesktop/gala/WindowMenu", action_group);
+            connection.export_menu_model ("/com/oculusdesktop/gala/WindowMenu", menu);
         } catch (Error e) {
             warning ("Failed to export window menu model and action group: %s", e.message);
         }

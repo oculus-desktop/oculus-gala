@@ -57,7 +57,7 @@ if get_option('systemd')
 
     configure_file(
         input: 'gala@wayland.service.in',
-        output: 'io.elementary.gala@wayland.service',
+        output: 'com.oculusdesktop.gala@wayland.service',
         install: true,
         install_dir: systemd_userunitdir,
         configuration: unit_conf
@@ -65,7 +65,7 @@ if get_option('systemd')
 
     install_data(
         'gala.target',
-        rename: 'io.elementary.gala.target',
+        rename: 'com.oculusdesktop.gala.target',
         install_dir: systemd_userunitdir
     )
 endif

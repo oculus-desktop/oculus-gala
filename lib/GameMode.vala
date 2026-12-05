@@ -73,7 +73,7 @@ public class Gala.GameMode : Object {
                 SessionManagerInhibit session = Bus.get_proxy_sync (
                     BusType.SESSION, "org.gnome.SessionManager", "/org/gnome/SessionManager"
                 );
-                inhibit_cookie = session.inhibit ("io.elementary.gala", 0, "Game Mode is active", INHIBIT_IDLE);
+                inhibit_cookie = session.inhibit ("com.oculusdesktop.gala", 0, "Game Mode is active", INHIBIT_IDLE);
             } else if (!active && inhibit_cookie != 0) {
                 SessionManagerInhibit session = Bus.get_proxy_sync (
                     BusType.SESSION, "org.gnome.SessionManager", "/org/gnome/SessionManager"

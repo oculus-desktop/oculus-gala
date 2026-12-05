@@ -9,7 +9,7 @@
 
 [DBus (name = "org.gnome.SessionManager.EndSessionDialog")]
 public class Gala.SessionManager : Object {
-    [DBus (name = "io.elementary.wingpanel.session.EndSessionDialog")]
+    [DBus (name = "com.oculusdesktop.wingpanel.session.EndSessionDialog")]
     private interface WingpanelEndSessionDialog : Object {
         public signal void confirmed_logout ();
         public signal void confirmed_reboot ();
@@ -40,7 +40,7 @@ public class Gala.SessionManager : Object {
     private WingpanelEndSessionDialog? proxy = null;
 
     private SessionManager () {
-        Bus.watch_name (BusType.SESSION, "io.elementary.wingpanel.session.EndSessionDialog",
+        Bus.watch_name (BusType.SESSION, "com.oculusdesktop.wingpanel.session.EndSessionDialog",
             BusNameWatcherFlags.NONE, proxy_appeared, proxy_vanished);
     }
 
@@ -48,7 +48,7 @@ public class Gala.SessionManager : Object {
         try {
             proxy = Bus.get_proxy.end (res);
         } catch (Error e) {
-            warning ("Could not connect to io.elementary.wingpanel.session.EndSessionDialog proxy: %s", e.message);
+            warning ("Could not connect to com.oculusdesktop.wingpanel.session.EndSessionDialog proxy: %s", e.message);
             return;
         }
 
@@ -61,7 +61,7 @@ public class Gala.SessionManager : Object {
 
     private void proxy_appeared () {
         Bus.get_proxy.begin<WingpanelEndSessionDialog> (BusType.SESSION,
-            "io.elementary.wingpanel.session.EndSessionDialog", "/io/elementary/wingpanel/session/EndSessionDialog",
+            "com.oculusdesktop.wingpanel.session.EndSessionDialog", "/com/oculusdesktop/wingpanel/session/EndSessionDialog",
             0, null, get_proxy_cb);
     }
 
@@ -71,7 +71,7 @@ public class Gala.SessionManager : Object {
 
     public async void open (uint type, uint timestamp, uint open_length, ObjectPath[] inhibiters) throws DBusError, IOError {
         if (proxy == null) {
-            throw new DBusError.FAILED ("io.elementary.wingpanel.session.EndSessionDialog DBus interface is not registered.");
+            throw new DBusError.FAILED ("com.oculusdesktop.wingpanel.session.EndSessionDialog DBus interface is not registered.");
         }
 
         yield proxy.open (type, timestamp, open_length, inhibiters);

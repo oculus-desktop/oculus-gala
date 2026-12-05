@@ -13,7 +13,7 @@ private interface DBusDaemon : Object {
 [DBus (name="org.gnome.Shell.Screenshot")]
 public class Gala.ScreenshotManager : Object {
     private const string PORTAL_BUS_NAME = "org.freedesktop.impl.portal.desktop.pantheon";
-    private const string SCREENSHOT_BUS_NAME = "io.elementary.screenshot";
+    private const string SCREENSHOT_BUS_NAME = "com.oculusdesktop.screenshot";
     private const string EXTENSION = ".png";
     private const int UNCONCEAL_TEXT_TIMEOUT = 2000;
 

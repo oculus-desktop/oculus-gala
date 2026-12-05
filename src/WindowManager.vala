@@ -31,7 +31,7 @@ namespace Gala {
         }
 
         private const string OPEN_MULTITASKING_VIEW = "dbus-send --session --dest=org.pantheon.gala --print-reply /org/pantheon/gala org.pantheon.gala.PerformAction int32:1";
-        private const string OPEN_APPLICATIONS_MENU = "io.elementary.wingpanel --toggle-indicator=app-launcher";
+        private const string OPEN_APPLICATIONS_MENU = "com.oculusdesktop.wingpanel --toggle-indicator=app-launcher";
 
         /**
          * {@inheritDoc}

@@ -6,4 +6,4 @@ Requisite=gnome-session-initialized.target
 PartOf=gnome-session-initialized.target
 Before=gnome-session-initialized.target
 
-Wants=io.elementary.gala@wayland.service
+Wants=com.oculusdesktop.gala@wayland.service

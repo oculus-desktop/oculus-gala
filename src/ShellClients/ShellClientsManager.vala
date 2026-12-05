@@ -225,7 +225,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
             return;
         }
 
-        lock_client = new ManagedClient (wm.get_display (), { "io.elementary.greeter", "--lock" }, false);
+        lock_client = new ManagedClient (wm.get_display (), { "com.oculusdesktop.greeter", "--lock" }, false);
     }
 
     public void stop_lock_client () {

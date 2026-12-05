@@ -12,7 +12,7 @@ src_test_sources += [
 ]
 
 src_test_executable = executable(
-    'io.elementary.gala.src-tests',
+    'com.oculusdesktop.gala.src-tests',
     common_test_sources,
     src_test_sources,
     gala_bin_base_sources,
