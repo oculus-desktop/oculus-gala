@@ -38,6 +38,18 @@ public class Gala.BlurManager : Object {
         Object (wm: wm);
     }
 
+    construct {
+        // Oculus: no background blur while Game Mode is active (restored afterwards)
+        GameMode.get_default ().notify["active"].connect (sync_game_mode);
+    }
+
+    private void sync_game_mode () {
+        var visible = !GameMode.get_default ().active;
+        blurred_windows.foreach ((window, data) => {
+            data.actor.visible = visible;
+        });
+    }
+
     /**
      * Blurs the given region of the given window.
      */
@@ -52,7 +64,9 @@ public class Gala.BlurManager : Object {
         if (blur_data == null) {
             var blur_effect = new BackgroundBlurEffect (BLUR_RADIUS, (int) clip_radius, 1.0f);
 
-            var blurred_actor = new Clutter.Actor ();
+            var blurred_actor = new Clutter.Actor () {
+                visible = !GameMode.get_default ().active
+            };
             blurred_actor.add_effect (blur_effect);
             window_actor.insert_child_below (blurred_actor, null);
 

@@ -2,6 +2,7 @@ gala_lib_sources = files(
     'BackgroundManager.vala',
     'CommonEnums.vala',
     'Constants.vala',
+    'GameMode.vala',
     'DragDropAction.vala',
     'Plugin.vala',
     'SessionSettings.vala',

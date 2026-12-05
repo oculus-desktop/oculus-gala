@@ -309,7 +309,8 @@ namespace Gala {
         }
 
         public static bool should_reduce_motion () {
-            return Drawing.StyleManager.get_instance ().reduced_motion == REDUCE;
+            // Oculus: Game Mode drops animations without touching the user's setting
+            return GameMode.get_default ().active || Drawing.StyleManager.get_instance ().reduced_motion == REDUCE;
         }
     }
 }
