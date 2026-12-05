@@ -75,6 +75,7 @@ namespace Gala {
         private FilterManager filter_manager;
 
         private NotificationsManager notifications_manager;
+        private VrrManager vrr_manager; // Oculus: variable refresh rate policy
 
         private ScreenshotManager screenshot_manager;
 
@@ -118,6 +119,7 @@ namespace Gala {
             Utils.get_clutter_backend_from_display (get_display ()).set_input_method (input_method);
             ShellClientsManager.init (this, input_method);
             BlurManager.init (this);
+            vrr_manager = new VrrManager (get_display ());
             daemon_manager = new DaemonManager (get_display ());
             window_menu_manager = new WindowMenuManager (this, daemon_manager);
 

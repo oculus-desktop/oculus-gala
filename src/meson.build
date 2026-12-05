@@ -44,6 +44,7 @@ gala_bin_base_sources = files(
     'Misc/WindowMenuManager.vala',
     'Misc/WindowMover.vala',
     'Misc/WindowStateSaver.vala',
+    'Misc/VrrManager.vala',
     'Misc/WindowTracker.vala',
     'Misc/WorkspaceManager.vala',
     'Misc/Zoom.vala',

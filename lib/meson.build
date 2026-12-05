@@ -8,6 +8,7 @@ gala_lib_sources = files(
     'SessionSettings.vala',
     'TransitionBuilder.vala',
     'Utils.vala',
+    'VrrPlanner.vala',
     'WindowManager.vala',
     'AppSystem/App.vala',
     'AppSystem/AppCache.vala',

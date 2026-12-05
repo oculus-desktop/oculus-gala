@@ -37,6 +37,18 @@
   </schema>
 
   <schema path="/io/elementary/desktop/wm/behavior/" id="io.elementary.desktop.wm.behavior">
+    <key type="s" name="vrr-mode">
+      <choices>
+        <choice value="off"/>
+        <choice value="fullscreen"/>
+        <choice value="always"/>
+      </choices>
+      <default>"off"</default>
+      <summary>Variable refresh rate policy (Oculus Desktop)</summary>
+      <description>off keeps every monitor on its fixed refresh rate. fullscreen switches a monitor to its
+        variable refresh rate mode while a fullscreen window is on it or Game Mode is active. always uses the
+        variable mode whenever a monitor offers one.</description>
+    </key>
     <key enum="GalaActionType" name="hotcorner-topleft">
       <default>"none"</default>
       <summary>Action for the top left corner</summary>
