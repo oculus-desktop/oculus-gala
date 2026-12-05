@@ -30,3 +30,30 @@ pantheon_desktop_shell_dep = declare_dependency(
     include_directories: include_directories('.'),
     sources: pantheon_desktop_shell_sources
 )
+
+# Oculus Desktop: xdg-decoration-unstable-v1 (server-side decorations). Downstream only.
+xdg_decoration_sources = []
+foreach base : ['xdg-shell', 'xdg-decoration-unstable-v1']
+    protocol_file = files(base + '.xml')
+    xdg_decoration_sources += custom_target(
+        base + '-server-protocol.h',
+        command: [ prog_scanner, 'server-header', '@INPUT@', '@OUTPUT@' ],
+        input: protocol_file,
+        output: base + '-server-protocol.h',
+    )
+    xdg_decoration_sources += custom_target(
+        base + '-protocol.c',
+        command: [ prog_scanner, output_type, '@INPUT@', '@OUTPUT@' ],
+        input: protocol_file,
+        output: base + '-protocol.c',
+    )
+endforeach
+
+xdg_decoration_dep = declare_dependency(
+    dependencies: [
+        vala.find_library('xdg-decoration', dirs: meson.current_source_dir()),
+        dependency('wayland-server'),
+    ],
+    include_directories: include_directories('.'),
+    sources: xdg_decoration_sources
+)

@@ -79,6 +79,7 @@ namespace Gala {
 
 
             Gala.init_pantheon_shell (ctx);
+            Gala.init_server_decorations (ctx);
         } catch (Error e) {
             stderr.printf ("Failed to start: %s\n", e.message);
             return Posix.EXIT_FAILURE;
