@@ -553,14 +553,24 @@ namespace Gala {
                 return;
             }
 
-            unowned var transient_actor = (Meta.WindowActor) transient.get_compositor_private ();
+            // The parent may not have an actor yet (X11 windows still being set up)
+            var transient_actor = transient.get_compositor_private () as Meta.WindowActor;
+            if (transient_actor == null) {
+                return;
+            }
+
             var dark_effect = new Clutter.BrightnessContrastEffect ();
             dark_effect.set_brightness (-0.4f);
             transient_actor.add_effect_with_name ("dim-parent", dark_effect);
 
+            // Hold a weak reference only: the parent can be destroyed before this modal
+            // dialog is unmanaged (e.g. an X11 client closing all of its windows at once),
+            // and a plain unowned pointer would then dangle and crash in get_effect ().
+            var weak_actor = WeakRef (transient_actor);
             window.unmanaged.connect (() => {
-                if (transient_actor != null && transient_actor.get_effect ("dim-parent") != null) {
-                    transient_actor.remove_effect_by_name ("dim-parent");
+                var actor = (Meta.WindowActor?) weak_actor.get ();
+                if (actor != null && actor.get_effect ("dim-parent") != null) {
+                    actor.remove_effect_by_name ("dim-parent");
                 }
             });
         }
