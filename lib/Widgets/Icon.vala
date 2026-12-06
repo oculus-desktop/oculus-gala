@@ -23,6 +23,13 @@ public class Gala.Icon : Clutter.Actor {
         }
 
         public Gdk.Pixbuf create_pixbuf (int size, float scale) throws Error {
+            // For a missing icon GTK falls back to "image-missing" by calling itself again. If the
+            // theme does not provide that either, the recursion never ends and overflows the stack,
+            // so refuse the lookup in that case.
+            if (!icon_theme.has_gicon (gicon) && !icon_theme.has_icon ("image-missing")) {
+                throw new IOError.NOT_FOUND ("Icon %s is not in the theme and neither is image-missing", gicon.to_string () ?? "(unknown)");
+            }
+
             var icon_paintable = icon_theme.lookup_by_gicon (gicon, size, (int) Math.ceilf (scale), NONE, 0);
 
             var file = icon_paintable?.file;
