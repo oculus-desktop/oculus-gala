@@ -1,5 +1,6 @@
 src_tests = [
     'BarrierTest',
+    'DimParentEffectTest',
 ]
 
 src_test_sources = []
@@ -17,7 +18,8 @@ src_test_executable = executable(
     src_test_sources,
     gala_bin_base_sources,
     config_header,
-    dependencies: [gala_dep, gala_base_dep, pantheon_desktop_shell_dep],
+    dependencies: [gala_dep, gala_base_dep, pantheon_desktop_shell_dep, xdg_decoration_dep],
+    include_directories: include_directories('../../src'),
     install: false,
 )
 

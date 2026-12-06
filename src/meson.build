@@ -1,5 +1,6 @@
 gala_bin_base_sources = files(
     'DBus.vala',
+    'DimParentEffect.vala',
     'InternalUtils.vala',
     'LayoutManager.vala',
     'PantheonShell.vala',

@@ -559,20 +559,8 @@ namespace Gala {
                 return;
             }
 
-            var dark_effect = new Clutter.BrightnessContrastEffect ();
-            dark_effect.set_brightness (-0.4f);
-            transient_actor.add_effect_with_name ("dim-parent", dark_effect);
-
-            // Hold a weak reference only: the parent can be destroyed before this modal
-            // dialog is unmanaged (e.g. an X11 client closing all of its windows at once),
-            // and a plain unowned pointer would then dangle and crash in get_effect ().
-            var weak_actor = WeakRef (transient_actor);
-            window.unmanaged.connect (() => {
-                var actor = (Meta.WindowActor?) weak_actor.get ();
-                if (actor != null && actor.get_effect ("dim-parent") != null) {
-                    actor.remove_effect_by_name ("dim-parent");
-                }
-            });
+            var dim_effect = new DimParentEffect (transient_actor);
+            window.unmanaged.connect (() => dim_effect.remove ());
         }
 
         /**
