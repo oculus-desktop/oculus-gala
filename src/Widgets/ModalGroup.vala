@@ -100,15 +100,19 @@ public class Gala.ModalGroup : Clutter.Actor {
         }
 
         if (window_group.get_n_children () == 0) {
-            wm.pop_modal (modal_proxy);
-            modal_proxy = null;
-
             var transition = background.get_transition ("opacity");
             if (transition != null) {
-                transition.completed.connect (() => visible = false);
+                transition.completed.connect (() => visible = window_group.get_n_children () > 0);
             } else {
                 visible = false;
             }
+
+            /* Must come last and with modal_proxy already unset: popping hands the focus on, which can map another
+             * waiting system modal window and add it here before pop_modal () returns (two password prompts in a row).
+             */
+            var proxy = modal_proxy;
+            modal_proxy = null;
+            wm.pop_modal (proxy);
         }
     }
 }
