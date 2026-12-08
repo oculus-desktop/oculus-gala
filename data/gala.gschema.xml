@@ -80,9 +80,14 @@
       </description>
     </key>
     <key type="s" name="panel-main-menu-action">
-      <default>'io.elementary.wingpanel --toggle-indicator=app-launcher'</default>
+      <default>'com.oculusdesktop.wingpanel --toggle-indicator=app-launcher'</default>
       <summary>Panel main menu action</summary>
       <description>Sets the command to run when the panel-main-menu keybinding is pressed.</description>
+    </key>
+    <key type="s" name="terminal-action">
+      <default>'com.oculusdesktop.terminal'</default>
+      <summary>Terminal action</summary>
+      <description>Sets the command to run when the terminal keybinding is pressed.</description>
     </key>
     <key type="s" name="toggle-recording-action">
       <default>''</default>
@@ -90,12 +95,12 @@
       <description></description>
     </key>
     <key type="s" name="overlay-action">
-      <default>'io.elementary.wingpanel --toggle-indicator=app-launcher'</default>
+      <default>'com.oculusdesktop.wingpanel --toggle-indicator=app-launcher'</default>
       <summary></summary>
       <description></description>
     </key>
     <key type="s" name="interactive-screenshot-action">
-      <default>'flatpak run io.elementary.screenshot'</default>
+      <default>'flatpak run com.oculusdesktop.screenshot'</default>
       <summary>Interactive screenshot action</summary>
       <description>Sets the command to run when the interactive-screenshot keybinding is pressed.</description>
     </key>
@@ -167,6 +172,10 @@
     <key type="as" name="panel-main-menu">
       <default><![CDATA[['<Alt>F2']]]></default>
       <summary>Open the applications menu</summary>
+    </key>
+    <key type="as" name="terminal">
+      <default><![CDATA[['<Super>t']]]></default>
+      <summary>Open Terminal</summary>
     </key>
     <key name="screenshot" type="as">
       <default><![CDATA[['Print']]]></default>
