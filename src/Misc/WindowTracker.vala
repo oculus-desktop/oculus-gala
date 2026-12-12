@@ -16,6 +16,7 @@ public class Gala.WindowTracker : GLib.Object {
     public void init (Meta.Display display) {
         unowned Meta.StartupNotification sn = display.get_startup_notification ();
         sn.changed.connect (on_startup_sequence_changed);
+        Gala.AppSystem.get_default ().installed_apps_changed.connect (retrack_unmatched_windows);
         load_initial_windows (display);
         init_window_tracking (display);
     }
@@ -320,6 +321,23 @@ public class Gala.WindowTracker : GLib.Object {
 
         /* Our last resort - we create a fake app from the window */
         return new Gala.App.for_window (window);
+    }
+
+    /**
+     * Windows that opened before their app was known (e.g. right after it was installed)
+     * got a placeholder app. Match them again now that the installed apps list is up to date.
+     */
+    private void retrack_unmatched_windows () {
+        var unmatched = new GLib.GenericArray<Meta.Window> ();
+        window_to_app.foreach ((window, app) => {
+            if (app.app_info == null) {
+                unmatched.add (window);
+            }
+        });
+
+        foreach (unowned var window in unmatched) {
+            tracked_window_changed (window);
+        }
     }
 
     private void tracked_window_changed (Meta.Window window) {

@@ -10,6 +10,12 @@ public class Gala.AppSystem : GLib.Object {
         return instance.once (() => new AppSystem ());
     }
 
+    /**
+     * Emitted once the list of installed apps has been rebuilt after a change,
+     * e.g. an app being installed or removed.
+     */
+    public signal void installed_apps_changed ();
+
     private GLib.HashTable<Gala.App, unowned Gala.App> running_apps;
     private GLib.HashTable<unowned string, Gala.App> id_to_app;
     private GLib.HashTable<string, string> startup_wm_class_to_id;
@@ -22,6 +28,7 @@ public class Gala.AppSystem : GLib.Object {
         startup_wm_class_to_id = new GLib.HashTable<string, string> (str_hash, str_equal);
         running_apps = new GLib.HashTable<Gala.App, unowned Gala.App> (null, null);
         app_cache = new AppCache ();
+        app_cache.changed.connect (() => installed_apps_changed ());
 
         update_desktop_files ();
     }

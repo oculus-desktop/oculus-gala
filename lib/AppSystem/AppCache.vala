@@ -92,7 +92,30 @@ public class Gala.AppCache : GLib.Object {
             return null;
         }
 
-        return id_to_app[id];
+        unowned var info = id_to_app[id];
+        if (info != null) {
+            return info;
+        }
+
+        // The cache is rebuilt a few seconds after the installed apps change, so an app that
+        // was just installed (e.g. a new Flatpak) isn't in it yet. GLib keeps its own list
+        // up to date, so ask it directly instead of treating the window as unknown.
+        var new_info = new GLib.DesktopAppInfo (id);
+        if (new_info == null) {
+            return null;
+        }
+
+        lock (startup_wm_class_to_id) {
+            unowned var new_id = new_info.get_id ();
+            id_to_app[new_id] = new_info;
+
+            unowned var startup_wm_class = new_info.get_startup_wm_class ();
+            if (startup_wm_class != null && !(startup_wm_class in startup_wm_class_to_id)) {
+                startup_wm_class_to_id[startup_wm_class] = new_id;
+            }
+
+            return id_to_app[new_id];
+        }
     }
 
     public GLib.DesktopAppInfo? lookup_startup_wmclass (string? wm_class) {
