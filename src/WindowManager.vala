@@ -260,6 +260,24 @@ namespace Gala {
                     tiling_manager.toggle_floating (focused);
                 }
             });
+            display.add_keybinding ("tiling-stack", keybinding_settings, IGNORE_AUTOREPEAT, () => {
+                unowned var focused = get_display ().focus_window;
+                if (focused != null) {
+                    tiling_manager.toggle_stack (focused);
+                }
+            });
+            display.add_keybinding ("tiling-stack-next", keybinding_settings, IGNORE_AUTOREPEAT, () => {
+                unowned var focused = get_display ().focus_window;
+                if (focused != null) {
+                    tiling_manager.cycle_stack (focused, 1);
+                }
+            });
+            display.add_keybinding ("tiling-stack-previous", keybinding_settings, IGNORE_AUTOREPEAT, () => {
+                unowned var focused = get_display ().focus_window;
+                if (focused != null) {
+                    tiling_manager.cycle_stack (focused, -1);
+                }
+            });
             display.add_keybinding ("tiling-flip", keybinding_settings, IGNORE_AUTOREPEAT, () => {
                 unowned var focused = get_display ().focus_window;
                 if (focused != null) {

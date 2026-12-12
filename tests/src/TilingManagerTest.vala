@@ -25,7 +25,8 @@ public class Gala.TilingManagerTest : WindowTestCase {
         add_test ("Turning tiling on tiles windows that are already open", test_toggle_on_tiles_existing);
         add_test ("A floated window is left where it is", test_float_toggle);
         add_test ("A window that is bigger than its slot makes room for itself", test_larger_minimum_is_learned);
-        add_test ("A window that cannot fit is floated", test_window_that_cannot_fit_is_floated);
+        add_test ("A window that cannot fit joins a stack", test_window_that_cannot_fit_is_stacked);
+        add_test ("A stack can be made, cycled and undone", test_stack_toggle_and_cycle);
         add_test ("Nothing moves while tiling is suspended", test_suspended);
         add_test ("A gap goes between windows and around them", test_gap);
     }
@@ -70,7 +71,16 @@ public class Gala.TilingManagerTest : WindowTestCase {
     }
 
     private void wait_until_at (Meta.Window window, int x, int y, int width, int height) {
-        wait_for (() => is_at (window, x, y, width, height));
+        bool gave_up = false;
+        var give_up = Timeout.add_seconds (10, () => {
+            gave_up = true;
+            return Source.REMOVE;
+        });
+        wait_for (() => is_at (window, x, y, width, height) || gave_up);
+        if (!gave_up) {
+            Source.remove (give_up);
+        }
+        assert_true (is_at (window, x, y, width, height));
     }
 
     private static bool overlap (Meta.Window a, Meta.Window b) {
@@ -164,34 +174,67 @@ public class Gala.TilingManagerTest : WindowTestCase {
         var other = open_window (400, 300);
 
         // After a refusal the layout knows the minimum and gives the wide window what it needs
+        wait_for (() => wide.get_frame_rect ().width == 800 || manager.is_floated (wide));
         wait_until_at (wide, area.x, area.y, 800, area.height);
         wait_until_at (other, area.x + 800, area.y, area.width - 800, area.height);
         assert_false (overlap (wide, other));
         assert_true (manager.is_tiled (wide) && manager.is_tiled (other));
     }
 
-    private void test_window_that_cannot_fit_is_floated () {
+    private void test_window_that_cannot_fit_is_stacked () {
         manager.set_enabled (workspace (), true);
 
-        var first = open_window (400, 300);
-        // Two windows that each need 450 px of height cannot share a 720 px screen with a third in the same column
-        var second = open_window (400, 300, 300, 450);
-        var third = open_window (400, 300, 300, 450);
+        // Each of these needs 700x450: two cannot share the 1280x720 screen side by side (1400 wide) or one above
+        // the other (900 tall), so after the sizes have been learned all three must end up in one stack
+        var first = open_window (400, 300, 700, 450);
+        var second = open_window (400, 300, 700, 450);
+        var third = open_window (400, 300, 700, 450);
 
-        wait_for (() => manager.is_floated (second) || manager.is_floated (third));
-        settle ();
+        wait_for (() => manager.stack_size (first) == 3 && manager.stack_size (second) == 3
+            && manager.stack_size (third) == 3);
 
-        // One of them floated; the others are tiled and do not overlap
-        assert_true (manager.is_floated (second) != manager.is_floated (third));
-
-        Meta.Window[] tiled = {};
         foreach (var window in new Meta.Window[] { first, second, third }) {
-            if (manager.is_tiled (window)) {
-                tiled += window;
+            assert_true (manager.is_tiled (window));
+            assert_false (manager.is_floated (window));
+        }
+
+        // Only the top tab is in front; all three share the same place
+        int active = 0;
+        foreach (var window in new Meta.Window[] { first, second, third }) {
+            if (manager.is_active_in_stack (window)) {
+                active++;
             }
         }
-        assert_cmpint (tiled.length, CompareOperator.EQ, 2);
-        assert_false (overlap (tiled[0], tiled[1]));
+        assert_cmpint (active, CompareOperator.EQ, 1);
+    }
+
+    private void test_stack_toggle_and_cycle () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
+
+        // Stacking puts both in the left or right slot, whichever the first one has
+        assert_true (manager.toggle_stack (second));
+        wait_until_at (second, area.x, area.y, area.width, area.height);
+        assert_cmpint (manager.stack_size (first), CompareOperator.EQ, 2);
+        assert_true (is_at (first, area.x, area.y, area.width, area.height));
+
+        // Exactly one of them is the visible tab, and cycling swaps which
+        bool first_was_active = manager.is_active_in_stack (first);
+        assert_true (first_was_active != manager.is_active_in_stack (second));
+        assert_true (manager.cycle_stack (first, 1));
+        settle ();
+        assert_true (manager.is_active_in_stack (first) != first_was_active);
+
+        // Unstacking gives each its own half again
+        assert_true (manager.toggle_stack (first));
+        // The window that leaves the stack gets the new slot, so which half is whose is up to the layout
+        wait_for (() => manager.stack_size (first) == 1 && !overlap (first, second)
+            && first.get_frame_rect ().width == area.width / 2 && second.get_frame_rect ().width == area.width / 2);
+        assert_cmpint (manager.stack_size (second), CompareOperator.EQ, 1);
     }
 
     private void test_suspended () {

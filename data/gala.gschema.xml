@@ -253,6 +253,21 @@
       <summary>Float or tile the focused window (Oculus Desktop)</summary>
       <description></description>
     </key>
+    <key type="as" name="tiling-stack">
+      <default><![CDATA[['<Super>k']]]></default>
+      <summary>Stack the focused window with its neighbour, or unstack it (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-stack-next">
+      <default><![CDATA[['<Super>bracketright']]]></default>
+      <summary>Show the next window of the stack (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-stack-previous">
+      <default><![CDATA[['<Super>bracketleft']]]></default>
+      <summary>Show the previous window of the stack (Oculus Desktop)</summary>
+      <description></description>
+    </key>
     <key type="as" name="tiling-flip">
       <default><![CDATA[['<Super>r']]]></default>
       <summary>Flip the split the focused window is in (Oculus Desktop)</summary>

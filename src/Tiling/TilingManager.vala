@@ -41,6 +41,8 @@ public class Gala.Tiling.TilingManager : Object {
     private const uint VERIFY_DELAY_MS = 100;
     /** This many corrections for one window within {@link CORRECTION_WINDOW_MS} make it float. */
     private const int MAX_CORRECTIONS = 3;
+    /** A window that has not changed at all this long after being asked is asked again. */
+    private const int64 UNANSWERED_RETRY_MS = 1000;
     private const int64 CORRECTION_WINDOW_MS = 500;
     /** How much smaller than its slot a window may end up and still count as having resized in steps. */
     private const int MAX_INCREMENT = 64;
@@ -67,6 +69,8 @@ public class Gala.Tiling.TilingManager : Object {
         public bool pending = false;
         /** True once the window has changed size since the last time we asked. */
         public bool answered = false;
+        /** When we last asked, in monotonic milliseconds. */
+        public int64 asked_at = 0;
         public int min_width = 0;
         public int min_height = 0;
 
@@ -214,6 +218,66 @@ public class Gala.Tiling.TilingManager : Object {
         return true;
     }
 
+    /** How many windows share this window's slot (1 when it is not in a stack or not tiled). */
+    public int stack_size (Meta.Window window) {
+        var layout = find_layout (window);
+        return layout != null ? layout.stack_size (window.get_id ()) : 1;
+    }
+
+    /** True if the window is the one showing in its stack, or is not stacked. */
+    public bool is_active_in_stack (Meta.Window window) {
+        var layout = find_layout (window);
+        if (layout == null) {
+            return true;
+        }
+
+        foreach (var placement in layout.solve ()) {
+            if (placement.id == window.get_id ()) {
+                return placement.visible;
+            }
+        }
+
+        return true;
+    }
+
+    /** Stacks the window with its neighbour, or takes it out of its stack if it is in one. */
+    public bool toggle_stack (Meta.Window window) {
+        var layout = find_layout (window);
+        if (layout == null) {
+            return false;
+        }
+
+        bool changed;
+        if (layout.stack_size (window.get_id ()) > 1) {
+            changed = layout.unstack (window.get_id ());
+        } else {
+            changed = stack_onto_neighbor (layout, window);
+        }
+
+        if (changed) {
+            queue_relayout ();
+        }
+        return changed;
+    }
+
+    /** Shows the next (or previous) tab of the window's stack and focuses it. */
+    public bool cycle_stack (Meta.Window window, int delta) {
+        var layout = find_layout (window);
+        if (layout == null || layout.stack_size (window.get_id ()) < 2) {
+            return false;
+        }
+
+        var id = layout.cycle_stack (window.get_id (), delta);
+        var target = window_for (id) ?? find_window (window.get_workspace (), id);
+        if (target == null) {
+            return false;
+        }
+
+        queue_relayout ();
+        target.activate (display.get_current_time ());
+        return true;
+    }
+
     /** The slot the layout has for a window, if it is tiled. */
     public Rect? slot_of (Meta.Window window) {
         var layout = find_layout (window);
@@ -283,6 +347,12 @@ public class Gala.Tiling.TilingManager : Object {
         var workspace = window.get_workspace ();
         if (workspace != null) {
             get_state (workspace).last_focused = window;
+        }
+
+        // Focusing a hidden tab (Alt+Tab, a notification) brings it to the front of its stack
+        var layout = find_layout (window);
+        if (layout != null && layout.stack_size (window.get_id ()) > 1 && layout.set_active (window.get_id ())) {
+            queue_relayout ();
         }
     }
 
@@ -447,13 +517,8 @@ public class Gala.Tiling.TilingManager : Object {
             near = state.last_focused.get_id ();
         }
 
-        if (layout.insert (window.get_id (), near) == InsertResult.STACKED) {
-            // Stacks arrive with phase 2; until then a window that cannot fit floats
-            layout.remove (window.get_id ());
-            tracked.unset (window);
-            floating.add (window);
-            debug ("Tiling: %s does not fit, floating it", window.title ?? "window");
-        }
+        // A window that cannot fit next to the others is stacked onto its neighbour by the layout
+        layout.insert (window.get_id (), near);
     }
 
     /** Moves the windows to their slots. */
@@ -465,16 +530,20 @@ public class Gala.Tiling.TilingManager : Object {
             layout.area = Rect (work_area.x, work_area.y, work_area.width, work_area.height);
 
             foreach (var placement in layout.solve ()) {
-                if (!placement.visible) {
-                    continue;
-                }
-
                 var window = window_for (placement.id) ?? find_window (state.workspace, placement.id);
                 if (window == null || window == grabbing) {
                     continue;
                 }
 
+                // Every member of a stack gets the stack's rectangle; only the active one is on top
                 request (window, placement.rect);
+                if (layout.stack_size (placement.id) > 1 && window.showing_on_its_workspace ()) {
+                    if (placement.visible) {
+                        window.raise ();
+                    } else {
+                        window.lower ();
+                    }
+                }
             }
         }
 
@@ -507,6 +576,7 @@ public class Gala.Tiling.TilingManager : Object {
         entry.asked = slot;
         entry.has_asked = true;
         entry.answered = false;
+        entry.asked_at = GLib.get_monotonic_time () / 1000;
         entry.pending = true;
         window.move_resize_frame (false, slot.x, slot.y, slot.width, slot.height);
     }
@@ -529,6 +599,7 @@ public class Gala.Tiling.TilingManager : Object {
 
     private void verify () {
         bool relayout_needed = false;
+        bool still_waiting = false;
         int64 now = GLib.get_monotonic_time () / 1000;
 
         // float_window changes the map, so walk a copy
@@ -543,15 +614,27 @@ public class Gala.Tiling.TilingManager : Object {
             var window = entry.window;
             var frame = window.get_frame_rect ();
             var slot = entry.requested;
+            bool learned = false;
 
             if (close_to (frame, slot) || (fits_in (frame, slot) && positioned (frame, slot))) {
                 entry.pending = false;
                 continue;
             }
 
-            if (frame.width > slot.width + TOLERANCE || frame.height > slot.height + TOLERANCE) {
+            bool bigger = frame.width > slot.width + TOLERANCE || frame.height > slot.height + TOLERANCE;
+
+            // Bigger than the slot only means refused once the window has had its say. Right after asking it is
+            // still at its old size, and taking that for its minimum would shrink the layout for no reason.
+            if (bigger && !entry.answered && now - entry.asked_at <= UNANSWERED_RETRY_MS) {
+                still_waiting = true;
+                continue;
+            }
+
+            if (bigger) {
                 // Refused: the window is bigger than its slot, so that must be its smallest size
                 // Only the dimension that was refused tells us anything about the minimum
+                int old_min_width = entry.min_width;
+                int old_min_height = entry.min_height;
                 if (frame.width > slot.width + TOLERANCE) {
                     entry.min_width = int.max (entry.min_width, frame.width);
                 }
@@ -559,17 +642,38 @@ public class Gala.Tiling.TilingManager : Object {
                     entry.min_height = int.max (entry.min_height, frame.height);
                 }
                 entry.pending = false;
+                learned = entry.min_width != old_min_width || entry.min_height != old_min_height;
 
                 var layout = find_layout (window);
                 if (layout != null) {
                     layout.set_min_size (window.get_id (), entry.min_width, entry.min_height);
                     layout.solve ();
-                    if (layout.overflow) {
+                    if (!make_fit (layout, window)) {
                         float_window (window, "does not fit");
                         relayout_needed = true;
                         continue;
                     }
                 }
+            }
+
+            // Learning a new minimum size is progress, not resistance: the layout is solved again with it
+            if (learned) {
+                entry.has_asked = false;
+                relayout_needed = true;
+                continue;
+            }
+
+            // A window that has not changed at all has not refused anything, it just has not got to it yet
+            // (a client that is still starting up, for example). Waiting is not resisting: ask again later, and
+            // do not count it against the window.
+            if (!bigger && !entry.answered) {
+                if (now - entry.asked_at > UNANSWERED_RETRY_MS) {
+                    entry.has_asked = false;
+                    relayout_needed = true;
+                } else {
+                    still_waiting = true;
+                }
+                continue;
             }
 
             if (entry.register_correction (now)) {
@@ -586,6 +690,39 @@ public class Gala.Tiling.TilingManager : Object {
         if (relayout_needed) {
             queue_relayout ();
         }
+
+        // Look again soon for windows that have not answered yet
+        if (still_waiting) {
+            schedule_verify ();
+        }
+    }
+
+    /**
+     * Puts the window in the stack of the first neighbour it has. Done once for a manual stack request. Used to
+     * make things fit, it goes on until the minimum sizes fit or there is nobody left to stack with.
+     */
+    private bool stack_onto_neighbor (TileLayout layout, Meta.Window window) {
+        var id = window.get_id ();
+        foreach (var direction in new Direction[] { Direction.LEFT, Direction.RIGHT, Direction.UP, Direction.DOWN }) {
+            if (layout.neighbor (id, direction) != 0 && layout.stack_with (id, direction)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Stacks windows together until the minimum sizes fit. False if they do not fit even in one stack. */
+    private bool make_fit (TileLayout layout, Meta.Window window) {
+        layout.solve ();
+        for (int attempts = layout.count (); layout.overflow; attempts--) {
+            if (attempts <= 0 || !stack_onto_neighbor (layout, window)) {
+                return false;
+            }
+            layout.solve ();
+        }
+
+        return true;
     }
 
     private void float_window (Meta.Window window, string reason) {
@@ -607,6 +744,12 @@ public class Gala.Tiling.TilingManager : Object {
         }
 
         if (!window.allows_resize () || !window.allows_move ()) {
+            return false;
+        }
+
+        // Not on a monitor yet (still mapping): there is no work area to tile in, and a layout with no room
+        // would stack everything. The window is picked up when it enters a monitor.
+        if (window.get_monitor () < 0 || window.get_workspace () == null) {
             return false;
         }
 
