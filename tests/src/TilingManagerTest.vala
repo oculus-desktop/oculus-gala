@@ -30,6 +30,7 @@ public class Gala.TilingManagerTest : WindowTestCase {
         add_test ("Move swaps a window with its neighbour", test_move_swaps);
         add_test ("Resize moves the split between two windows", test_resize);
         add_test ("Focus goes to the window in that direction", test_focus_direction);
+        add_test ("The DBus object follows the active workspace", test_dbus_enabled);
         add_test ("Nothing moves while tiling is suspended", test_suspended);
         add_test ("A gap goes between windows and around them", test_gap);
     }
@@ -293,6 +294,25 @@ public class Gala.TilingManagerTest : WindowTestCase {
 
         // Nothing above and no other monitor
         assert_false (manager.focus_direction (first, Direction.UP));
+    }
+
+    private void test_dbus_enabled () {
+        var dbus = new TilingDBus (manager);
+        int changes = 0;
+        dbus.notify["enabled"].connect (() => changes++);
+
+        assert_false (dbus.enabled);
+        dbus.toggle ();
+        assert_true (dbus.enabled);
+        assert_true (manager.is_enabled (workspace ()));
+        assert_cmpint (changes, CompareOperator.EQ, 1);
+
+        dbus.set_enabled (true);
+        assert_cmpint (changes, CompareOperator.EQ, 1);
+
+        dbus.set_enabled (false);
+        assert_false (dbus.enabled);
+        assert_cmpint (changes, CompareOperator.EQ, 2);
     }
 
     private void test_suspended () {

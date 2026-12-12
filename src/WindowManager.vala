@@ -247,6 +247,18 @@ namespace Gala {
 
             /*auto-tiling*/
             tiling_manager = new Tiling.TilingManager (display, Tiling.TilingSettings.from_gsettings (behavior_settings));
+            var tiling_dbus = new Tiling.TilingDBus (tiling_manager);
+            Bus.own_name (
+                SESSION, "com.oculusdesktop.gala.Tiling", NONE, null,
+                (connection, name) => {
+                    try {
+                        connection.register_object ("/com/oculusdesktop/gala/Tiling", tiling_dbus);
+                    } catch (Error e) {
+                        warning (e.message);
+                    }
+                },
+                (connection, name) => warning ("DBus: Lost name %s", name)
+            );
             // The overview reads window sizes and reacts to them, so keep windows still while it is open
             layout_manager.multitasking_view.notify["opened"].connect (update_tiling_suspended);
             layout_manager.window_overview.notify["visible"].connect (update_tiling_suspended);
