@@ -24,6 +24,8 @@ public class Gala.TilingManagerTest : WindowTestCase {
         add_test ("Closing a window gives its space to the other", test_close_gives_space_back);
         add_test ("Turning tiling on tiles windows that are already open", test_toggle_on_tiles_existing);
         add_test ("A floated window is left where it is", test_float_toggle);
+        add_test ("A window that is already placed slides to its new slot", test_slides);
+        add_test ("A game registered with GameMode is left floating", test_game_is_floated);
         add_test ("A window that is bigger than its slot makes room for itself", test_larger_minimum_is_learned);
         add_test ("A window that cannot fit joins a stack", test_window_that_cannot_fit_is_stacked);
         add_test ("A stack can be made, cycled and undone", test_stack_toggle_and_cycle);
@@ -170,6 +172,50 @@ public class Gala.TilingManagerTest : WindowTestCase {
         manager.toggle_floating (second);
         wait_until_at (first, area.x, area.y, area.width / 2, area.height);
         assert_true (manager.is_tiled (second));
+    }
+
+    private void test_slides () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
+        wait_until_at (second, area.x + area.width / 2, area.y, area.width / 2, area.height);
+        var actor = (Clutter.Actor) second.get_compositor_private ();
+
+        // Closing the first window moves the second one from the right half to the whole screen: its picture
+        // starts where it was and eases to the left
+        var slid = false;
+        var id = actor.notify["translation-x"].connect (() => slid = slid || actor.translation_x > 0);
+        clients[clients.length - 2].force_exit ();
+        wait_until_at (second, area.x, area.y, area.width, area.height);
+        wait_for (() => slid);
+        actor.disconnect (id);
+
+        // And it ends up at rest
+        wait_for (() => actor.translation_x == 0 && actor.translation_y == 0);
+    }
+
+    private void test_game_is_floated () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
+        assert_true (manager.is_tiled (second));
+
+        // Registering the second window's process floats it and the other one takes the whole screen
+        unowned var game_mode = GameMode.get_default ();
+        game_mode.set_games ({ (int) second.get_pid () });
+        wait_for (() => !manager.is_tiled (second));
+        wait_until_at (first, area.x, area.y, area.width, area.height);
+
+        // When the game exits the window is tiled again
+        game_mode.set_games ({});
+        wait_for (() => manager.is_tiled (second));
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
     }
 
     private void test_larger_minimum_is_learned () {

@@ -62,6 +62,9 @@ public class Gala.Tiling.TilingManager : Object {
 
     public signal void enabled_changed (Meta.Workspace workspace);
 
+    private const uint SLIDE_DURATION_MS = 180;
+    private const int SLIDE_MAX_DISTANCE = 1500;
+
     private class Tracked {
         public Meta.Window window;
         /** The rectangle the layout wants for this window. */
@@ -77,6 +80,8 @@ public class Gala.Tiling.TilingManager : Object {
         public int64 asked_at = 0;
         public int min_width = 0;
         public int min_height = 0;
+        /** Waiting for the window to move so it can slide there; disconnected if it never does. */
+        public ulong slide_handler = 0;
 
         private int64[] corrections = {};
 
@@ -146,6 +151,8 @@ public class Gala.Tiling.TilingManager : Object {
         settings.notify["gap"].connect (() => queue_relayout ());
         settings.notify["active-hint"].connect (update_hint);
         settings.notify["float-app-ids"].connect (() => queue_relayout ());
+        // A game's window is left alone while GameMode has it registered, and tiled again when the game exits
+        GameMode.get_default ().games_changed.connect (() => queue_relayout ());
         notify["suspended"].connect (() => {
             update_hint ();
             if (!suspended && dirty) {
@@ -854,7 +861,55 @@ public class Gala.Tiling.TilingManager : Object {
         entry.answered = false;
         entry.asked_at = GLib.get_monotonic_time () / 1000;
         entry.pending = true;
+
+        // A window that was already placed slides to its new slot instead of jumping. A new window just appears.
+        if (entry.slide_handler != 0) {
+            window.disconnect (entry.slide_handler);
+            entry.slide_handler = 0;
+        }
+        if (slides_enabled () && window.showing_on_its_workspace ()) {
+            var from = frame;
+            entry.slide_handler = window.position_changed.connect (() => {
+                window.disconnect (entry.slide_handler);
+                entry.slide_handler = 0;
+                slide (window, from);
+            });
+        }
+
         window.move_resize_frame (false, slot.x, slot.y, slot.width, slot.height);
+    }
+
+    private bool slides_enabled () {
+        return !suspended && !Gala.Utils.should_reduce_motion () && !GameMode.get_default ().active;
+    }
+
+    /** Starts a window's picture where it was and eases it to where the window now is. */
+    private void slide (Meta.Window window, Mtk.Rectangle from) {
+        var actor = window.get_compositor_private () as Clutter.Actor;
+        if (actor == null) {
+            return;
+        }
+
+        var to = window.get_frame_rect ();
+        var dx = from.x - to.x;
+        var dy = from.y - to.y;
+
+        // Across a monitor or workspace is a jump, not a slide
+        if ((dx == 0 && dy == 0) || dx.abs () > SLIDE_MAX_DISTANCE || dy.abs () > SLIDE_MAX_DISTANCE) {
+            return;
+        }
+
+        actor.remove_transition ("translation-x");
+        actor.remove_transition ("translation-y");
+        actor.translation_x = dx;
+        actor.translation_y = dy;
+
+        actor.save_easing_state ();
+        actor.set_easing_duration (SLIDE_DURATION_MS);
+        actor.set_easing_mode (Clutter.AnimationMode.EASE_OUT_CUBIC);
+        actor.translation_x = 0;
+        actor.translation_y = 0;
+        actor.restore_easing_state ();
     }
 
     /*
@@ -1038,7 +1093,7 @@ public class Gala.Tiling.TilingManager : Object {
             return false;
         }
 
-        return !is_float_listed (window);
+        return !is_float_listed (window) && !GameMode.get_default ().is_game_process ((int) window.get_pid ());
     }
 
     private bool is_float_listed (Meta.Window window) {
