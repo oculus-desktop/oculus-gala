@@ -31,6 +31,8 @@ public class Gala.TilingManagerTest : WindowTestCase {
         add_test ("Resize moves the split between two windows", test_resize);
         add_test ("Focus goes to the window in that direction", test_focus_direction);
         add_test ("The DBus object follows the active workspace", test_dbus_enabled);
+        add_test ("Dropping a dragged window on another tile swaps them", test_drag_swap);
+        add_test ("Dragging an edge moves the split", test_drag_resize);
         add_test ("Nothing moves while tiling is suspended", test_suspended);
         add_test ("A gap goes between windows and around them", test_gap);
     }
@@ -313,6 +315,45 @@ public class Gala.TilingManagerTest : WindowTestCase {
         dbus.set_enabled (false);
         assert_false (dbus.enabled);
         assert_cmpint (changes, CompareOperator.EQ, 2);
+    }
+
+    private void test_drag_swap () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
+
+        // The user drags the first window about; the manager leaves it alone until the drop
+        manager.begin_drag (first, Meta.GrabOp.MOVING);
+        first.move_frame (false, 300, 200);
+        manager.finish_drag (first, Meta.GrabOp.MOVING, second);
+        wait_until_at (first, area.x + area.width / 2, area.y, area.width - area.width / 2, area.height);
+        wait_until_at (second, area.x, area.y, area.width / 2, area.height);
+
+        // Dropped on nothing: back where it was
+        manager.begin_drag (first, Meta.GrabOp.MOVING);
+        first.move_frame (false, 100, 100);
+        manager.finish_drag (first, Meta.GrabOp.MOVING, null);
+        wait_until_at (first, area.x + area.width / 2, area.y, area.width - area.width / 2, area.height);
+    }
+
+    private void test_drag_resize () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
+
+        // The right edge of the first window is dragged 100 px to the right
+        manager.begin_drag (first, Meta.GrabOp.RESIZING_E);
+        first.move_resize_frame (false, area.x, area.y, area.width / 2 + 100, area.height);
+        settle (300);
+        manager.finish_drag (first, Meta.GrabOp.RESIZING_E, null);
+        wait_until_at (first, area.x, area.y, area.width / 2 + 100, area.height);
+        wait_until_at (second, area.x + area.width / 2 + 100, area.y, area.width - area.width / 2 - 100, area.height);
     }
 
     private void test_suspended () {

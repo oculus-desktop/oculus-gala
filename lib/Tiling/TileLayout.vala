@@ -405,6 +405,23 @@ namespace Gala.Tiling {
         }
 
         /** The window that is next to this one in the given direction, or 0. Doesn't wrap around. */
+        /** The window showing in the slot under the point, or 0 if the point is outside every slot. */
+        public uint64 window_at (int x, int y) {
+            if (root == null) {
+                return 0;
+            }
+
+            solve ();
+            foreach (var leaf in all_leaves (root)) {
+                var r = leaf.rect;
+                if (x >= r.x && x < r.right && y >= r.y && y < r.bottom) {
+                    return leaf.active_id ();
+                }
+            }
+
+            return 0;
+        }
+
         public uint64 neighbor (uint64 id, Direction direction) {
             var leaf = find_leaf (id);
             if (leaf == null) {

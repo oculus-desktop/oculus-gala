@@ -278,6 +278,24 @@ void test_stack_cycle_and_remove () {
     assert_rect (rect (layout, B), 0, 0, 1000, 600);
 }
 
+void test_window_at_finds_the_slot_under_a_point () {
+    var layout = make ();
+    layout.insert (A);
+    layout.insert (B, A);
+
+    assert_true (layout.window_at (10, 10) == A);
+    assert_true (layout.window_at (990, 590) == B);
+    assert_true (layout.window_at (500, 300) == B);
+    assert_true (layout.window_at (-1, 10) == 0);
+    assert_true (layout.window_at (1000, 10) == 0);
+
+    // In a stack the window on top answers
+    layout.stack_with (B, Direction.LEFT);
+    assert_true (layout.window_at (10, 10) == B);
+    assert_true (layout.window_at (990, 590) == B);
+    assert_true (make ().window_at (5, 5) == 0);
+}
+
 void test_unstack () {
     var layout = make ();
     layout.insert (A);
@@ -393,6 +411,7 @@ public int main (string[] args) {
     Test.add_func ("/tiling/unstack-no-room", test_unstack_without_room_leaves_the_stack_alone);
     Test.add_func ("/tiling/neighbors", test_neighbors_in_a_grid);
     Test.add_func ("/tiling/neighbor-tab", test_neighbor_reports_the_active_tab);
+    Test.add_func ("/tiling/window-at", test_window_at_finds_the_slot_under_a_point);
     Test.add_func ("/tiling/area-change", test_area_change_relayouts);
     Test.add_func ("/tiling/area-too-small", test_area_too_small_reports_overflow);
     Test.add_func ("/tiling/insert-twice", test_insert_twice_is_a_no_op);

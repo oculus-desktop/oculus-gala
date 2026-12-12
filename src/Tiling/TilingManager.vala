@@ -111,6 +111,9 @@ public class Gala.Tiling.TilingManager : Object {
     private Gee.HashSet<Meta.Window> floating = new Gee.HashSet<Meta.Window> ();
     private Gee.HashSet<Meta.Window> connected = new Gee.HashSet<Meta.Window> ();
     private unowned Meta.Window? grabbing = null;
+    private Meta.GrabOp grab_op = Meta.GrabOp.NONE;
+    private Clutter.Actor? preview = null;
+    private uint64 preview_target = 0;
 
     private uint relayout_later_id = 0;
     private uint verify_source = 0;
@@ -128,9 +131,9 @@ public class Gala.Tiling.TilingManager : Object {
         display.notify["focus-window"].connect (on_focus_changed);
         display.get_workspace_manager ().workspace_removed.connect (() => prune_workspaces ());
 #if HAS_MUTTER51
-        display.grab_op_begin.connect ((window, op, sprite) => on_grab_begin (window));
+        display.grab_op_begin.connect ((window, op, sprite) => begin_drag (window, op));
 #else
-        display.grab_op_begin.connect ((window, op) => on_grab_begin (window));
+        display.grab_op_begin.connect ((window, op) => begin_drag (window, op));
 #endif
         display.grab_op_end.connect (() => on_grab_end ());
         settings.notify["gap"].connect (() => queue_relayout ());
@@ -451,14 +454,150 @@ public class Gala.Tiling.TilingManager : Object {
         }
     }
 
-    private void on_grab_begin (Meta.Window window) {
+    /** A hand drag starts: until it ends the window is left alone. */
+    public void begin_drag (Meta.Window window, Meta.GrabOp op) {
         grabbing = window;
+        grab_op = op;
+
+        if (is_tiled (window) && is_move (op)) {
+            window.position_changed.connect (update_preview);
+        }
     }
 
     private void on_grab_end () {
+        var window = grabbing;
+        var op = grab_op;
+        if (window == null) {
+            queue_relayout ();
+            return;
+        }
+
+        var target = preview_target != 0 ? window_for (preview_target) ?? find_window (window.get_workspace (), preview_target) : null;
+        finish_drag (window, op, target);
+    }
+
+    /**
+     * What a drag by hand ends in. Moving a tiled window onto another tile swaps them, and dragging an edge moves the
+     * split next to it; either way the layout then puts every window in its slot, so a window that was only dragged
+     * a little, or dropped nowhere, goes back.
+     */
+    public void finish_drag (Meta.Window window, Meta.GrabOp op, Meta.Window? over) {
+        window.position_changed.disconnect (update_preview);
+        hide_preview ();
         grabbing = null;
-        // A tiled window that was dragged or resized by hand goes back to its slot
+        grab_op = Meta.GrabOp.NONE;
+
+        var layout = find_layout (window);
+        if (layout == null) {
+            queue_relayout ();
+            return;
+        }
+
+        if (is_move (op)) {
+            drop (window, layout, over != null ? over.get_id () : 0);
+        } else if (is_resize (op)) {
+            apply_manual_resize (window, layout, op);
+        }
+
         queue_relayout ();
+    }
+
+    private static bool is_move (Meta.GrabOp op) {
+        return op == Meta.GrabOp.MOVING || op == Meta.GrabOp.MOVING_UNCONSTRAINED;
+    }
+
+    private static bool is_resize (Meta.GrabOp op) {
+        return op == Meta.GrabOp.RESIZING_NW || op == Meta.GrabOp.RESIZING_N || op == Meta.GrabOp.RESIZING_NE
+            || op == Meta.GrabOp.RESIZING_E || op == Meta.GrabOp.RESIZING_SW || op == Meta.GrabOp.RESIZING_S
+            || op == Meta.GrabOp.RESIZING_SE || op == Meta.GrabOp.RESIZING_W;
+    }
+
+    /** The window the pointer is over in the dragged window's layout, or 0 for none or for itself. */
+    private uint64 target_under_pointer (Meta.Window window, TileLayout layout) {
+        Graphene.Point pointer;
+        display.get_compositor ().get_backend ().get_cursor_tracker ().get_pointer (out pointer, null);
+
+        var target = layout.window_at ((int) pointer.x, (int) pointer.y);
+        return target != window.get_id () ? target : 0;
+    }
+
+    private void update_preview () {
+        var window = grabbing;
+        var layout = window != null ? find_layout (window) : null;
+        if (layout == null) {
+            hide_preview ();
+            return;
+        }
+
+        var target = target_under_pointer (window, layout);
+        if (target == 0) {
+            hide_preview ();
+            return;
+        }
+
+        var slot = layout.rect_of (target);
+        if (slot == null) {
+            hide_preview ();
+            return;
+        }
+
+        preview_target = target;
+        if (preview == null) {
+            preview = new Clutter.Actor () {
+                background_color = { 53, 132, 228, 90 },
+                opacity = 255
+            };
+            display.get_compositor ().get_top_window_group ().add_child (preview);
+        }
+
+        preview.set_position (slot.x, slot.y);
+        preview.set_size (slot.width, slot.height);
+    }
+
+    private void hide_preview () {
+        preview_target = 0;
+        if (preview != null) {
+            preview.get_parent ().remove_child (preview);
+            preview = null;
+        }
+    }
+
+    /** Dropping a window on another tile swaps them. */
+    private void drop (Meta.Window window, TileLayout layout, uint64 target) {
+        if (target != 0 && layout.swap (window.get_id (), target)) {
+            return;
+        }
+
+        // Dropped on another monitor: the window changes layout when its monitor changes (reconcile does that).
+        // Dropped anywhere else: it goes back to its slot.
+    }
+
+    /** Edge dragging: whatever edges were moved by hand become moves of the splits next to them. */
+    private void apply_manual_resize (Meta.Window window, TileLayout layout, Meta.GrabOp op) {
+        var slot = layout.rect_of (window.get_id ());
+        if (slot == null) {
+            return;
+        }
+
+        var frame = window.get_frame_rect ();
+        bool west = op == Meta.GrabOp.RESIZING_W || op == Meta.GrabOp.RESIZING_NW || op == Meta.GrabOp.RESIZING_SW;
+        bool east = op == Meta.GrabOp.RESIZING_E || op == Meta.GrabOp.RESIZING_NE || op == Meta.GrabOp.RESIZING_SE;
+        bool north = op == Meta.GrabOp.RESIZING_N || op == Meta.GrabOp.RESIZING_NW || op == Meta.GrabOp.RESIZING_NE;
+        bool south = op == Meta.GrabOp.RESIZING_S || op == Meta.GrabOp.RESIZING_SW || op == Meta.GrabOp.RESIZING_SE;
+
+        // A positive amount grows the window towards that edge
+        if (west) {
+            layout.resize (window.get_id (), Direction.LEFT, slot.x - frame.x);
+        }
+        if (east) {
+            layout.resize (window.get_id (), Direction.RIGHT, frame.x + frame.width - slot.right);
+        }
+        if (north) {
+            layout.resize (window.get_id (), Direction.UP, slot.y - frame.y);
+        }
+        if (south) {
+            layout.resize (window.get_id (), Direction.DOWN, frame.y + frame.height - slot.bottom);
+        }
     }
 
     private void prune_workspaces () {
