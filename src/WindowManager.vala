@@ -278,6 +278,34 @@ namespace Gala {
                     tiling_manager.cycle_stack (focused, -1);
                 }
             });
+            foreach (var direction in new string[] { "left", "right", "up", "down" }) {
+                var tile_direction = Tiling.Direction.LEFT;
+                switch (direction) {
+                    case "right": tile_direction = Tiling.Direction.RIGHT; break;
+                    case "up": tile_direction = Tiling.Direction.UP; break;
+                    case "down": tile_direction = Tiling.Direction.DOWN; break;
+                    default: break;
+                }
+
+                display.add_keybinding ("tiling-focus-" + direction, keybinding_settings, IGNORE_AUTOREPEAT, () => {
+                    unowned var focused = get_display ().focus_window;
+                    if (focused != null) {
+                        tiling_manager.focus_direction (focused, tile_direction);
+                    }
+                });
+                display.add_keybinding ("tiling-move-" + direction, keybinding_settings, IGNORE_AUTOREPEAT, () => {
+                    unowned var focused = get_display ().focus_window;
+                    if (focused != null) {
+                        tiling_manager.move_direction (focused, tile_direction);
+                    }
+                });
+                display.add_keybinding ("tiling-resize-" + direction, keybinding_settings, NONE, () => {
+                    unowned var focused = get_display ().focus_window;
+                    if (focused != null) {
+                        tiling_manager.resize_direction (focused, tile_direction);
+                    }
+                });
+            }
             display.add_keybinding ("tiling-flip", keybinding_settings, IGNORE_AUTOREPEAT, () => {
                 unowned var focused = get_display ().focus_window;
                 if (focused != null) {

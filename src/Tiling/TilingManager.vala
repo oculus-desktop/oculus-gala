@@ -278,6 +278,101 @@ public class Gala.Tiling.TilingManager : Object {
         return true;
     }
 
+    /** Focuses the tiled window next to this one in the given direction, crossing to the next monitor if needed. */
+    public bool focus_direction (Meta.Window window, Direction direction) {
+        var layout = find_layout (window);
+        if (layout == null) {
+            return false;
+        }
+
+        var id = layout.neighbor (window.get_id (), direction);
+        Meta.Window? target = id != 0 ? window_for (id) ?? find_window (window.get_workspace (), id) : null;
+
+        if (target == null) {
+            var other = layout_on_neighbor_monitor (window, direction);
+            if (other != null) {
+                var state = states.get (window.get_workspace ());
+                var remembered = state.last_focused;
+                if (remembered != null && other.contains (remembered.get_id ())) {
+                    target = remembered;
+                } else {
+                    var windows = other.windows ();
+                    target = windows.length > 0 ? find_window (window.get_workspace (), windows[0]) : null;
+                }
+            }
+        }
+
+        if (target == null) {
+            return false;
+        }
+
+        target.activate (display.get_current_time ());
+        return true;
+    }
+
+    /** Swaps the window with its neighbour in the given direction, or sends it to the next monitor. */
+    public bool move_direction (Meta.Window window, Direction direction) {
+        var layout = find_layout (window);
+        if (layout == null) {
+            return false;
+        }
+
+        var id = layout.neighbor (window.get_id (), direction);
+        if (id != 0 && layout.swap (window.get_id (), id)) {
+            queue_relayout ();
+            return true;
+        }
+
+        var monitor = neighbor_monitor (window.get_monitor (), direction);
+        if (monitor < 0) {
+            return false;
+        }
+
+        // The window leaves this layout when its monitor changes and is added to the other one
+        window.move_to_monitor (monitor);
+        queue_relayout ();
+        return true;
+    }
+
+    /**
+     * Moves the edge of the window's slot in the given direction outwards; where there is no edge that way, the
+     * opposite edge moves inwards, so the same key still does something at the edge of the screen.
+     */
+    public bool resize_direction (Meta.Window window, Direction direction, int step = 48) {
+        var layout = find_layout (window);
+        if (layout == null) {
+            return false;
+        }
+
+        var opposite = direction == Direction.LEFT ? Direction.RIGHT : direction == Direction.RIGHT ? Direction.LEFT
+            : direction == Direction.UP ? Direction.DOWN : Direction.UP;
+
+        if (layout.resize (window.get_id (), direction, step) || layout.resize (window.get_id (), opposite, -step)) {
+            queue_relayout ();
+            return true;
+        }
+
+        return false;
+    }
+
+    private int neighbor_monitor (int monitor, Direction direction) {
+        Meta.DisplayDirection dir;
+        switch (direction) {
+            case LEFT: dir = Meta.DisplayDirection.LEFT; break;
+            case RIGHT: dir = Meta.DisplayDirection.RIGHT; break;
+            case UP: dir = Meta.DisplayDirection.UP; break;
+            default: dir = Meta.DisplayDirection.DOWN; break;
+        }
+
+        return display.get_monitor_neighbor_index (monitor, dir);
+    }
+
+    private TileLayout? layout_on_neighbor_monitor (Meta.Window window, Direction direction) {
+        var monitor = neighbor_monitor (window.get_monitor (), direction);
+        var state = states.get (window.get_workspace ());
+        return monitor >= 0 && state != null ? state.layouts.get (monitor) : null;
+    }
+
     /** The slot the layout has for a window, if it is tiled. */
     public Rect? slot_of (Meta.Window window) {
         var layout = find_layout (window);

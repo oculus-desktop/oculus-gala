@@ -268,6 +268,66 @@
       <summary>Show the previous window of the stack (Oculus Desktop)</summary>
       <description></description>
     </key>
+    <key type="as" name="tiling-focus-left">
+      <default><![CDATA[['<Super><Control><Alt>Left']]]></default>
+      <summary>Focus the tiled window left (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-focus-right">
+      <default><![CDATA[['<Super><Control><Alt>Right']]]></default>
+      <summary>Focus the tiled window right (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-focus-up">
+      <default><![CDATA[['<Super><Control><Alt>Up']]]></default>
+      <summary>Focus the tiled window up (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-focus-down">
+      <default><![CDATA[['<Super><Control><Alt>Down']]]></default>
+      <summary>Focus the tiled window down (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-move-left">
+      <default><![CDATA[['<Super><Shift><Alt>Left']]]></default>
+      <summary>Move the tiled window left (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-move-right">
+      <default><![CDATA[['<Super><Shift><Alt>Right']]]></default>
+      <summary>Move the tiled window right (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-move-up">
+      <default><![CDATA[['<Super><Shift><Alt>Up']]]></default>
+      <summary>Move the tiled window up (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-move-down">
+      <default><![CDATA[['<Super><Shift><Alt>Down']]]></default>
+      <summary>Move the tiled window down (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-resize-left">
+      <default><![CDATA[['<Super><Control><Shift>Left']]]></default>
+      <summary>Resize the tiled window left (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-resize-right">
+      <default><![CDATA[['<Super><Control><Shift>Right']]]></default>
+      <summary>Resize the tiled window right (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-resize-up">
+      <default><![CDATA[['<Super><Control><Shift>Up']]]></default>
+      <summary>Resize the tiled window up (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-resize-down">
+      <default><![CDATA[['<Super><Control><Shift>Down']]]></default>
+      <summary>Resize the tiled window down (Oculus Desktop)</summary>
+      <description></description>
+    </key>
     <key type="as" name="tiling-flip">
       <default><![CDATA[['<Super>r']]]></default>
       <summary>Flip the split the focused window is in (Oculus Desktop)</summary>

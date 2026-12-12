@@ -27,6 +27,9 @@ public class Gala.TilingManagerTest : WindowTestCase {
         add_test ("A window that is bigger than its slot makes room for itself", test_larger_minimum_is_learned);
         add_test ("A window that cannot fit joins a stack", test_window_that_cannot_fit_is_stacked);
         add_test ("A stack can be made, cycled and undone", test_stack_toggle_and_cycle);
+        add_test ("Move swaps a window with its neighbour", test_move_swaps);
+        add_test ("Resize moves the split between two windows", test_resize);
+        add_test ("Focus goes to the window in that direction", test_focus_direction);
         add_test ("Nothing moves while tiling is suspended", test_suspended);
         add_test ("A gap goes between windows and around them", test_gap);
     }
@@ -235,6 +238,61 @@ public class Gala.TilingManagerTest : WindowTestCase {
         wait_for (() => manager.stack_size (first) == 1 && !overlap (first, second)
             && first.get_frame_rect ().width == area.width / 2 && second.get_frame_rect ().width == area.width / 2);
         assert_cmpint (manager.stack_size (second), CompareOperator.EQ, 1);
+    }
+
+    private void test_move_swaps () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
+        wait_until_at (second, area.x + area.width / 2, area.y, area.width - area.width / 2, area.height);
+
+        assert_true (manager.move_direction (first, Direction.RIGHT));
+        wait_until_at (first, area.x + area.width / 2, area.y, area.width - area.width / 2, area.height);
+        wait_until_at (second, area.x, area.y, area.width / 2, area.height);
+
+        // Nothing further right and no other monitor: nothing to do
+        assert_false (manager.move_direction (first, Direction.RIGHT));
+    }
+
+    private void test_resize () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
+
+        assert_true (manager.resize_direction (first, Direction.RIGHT, 100));
+        wait_until_at (first, area.x, area.y, area.width / 2 + 100, area.height);
+        wait_until_at (second, area.x + area.width / 2 + 100, area.y, area.width - area.width / 2 - 100, area.height);
+
+        // At the right edge the same key moves the window's left edge inwards
+        assert_true (manager.resize_direction (second, Direction.RIGHT, 100));
+        wait_until_at (second, area.x + area.width / 2 + 200, area.y, area.width - area.width / 2 - 200, area.height);
+
+        // A single window has no edge to move
+        manager.set_enabled (workspace (), false);
+        assert_false (manager.resize_direction (first, Direction.RIGHT));
+    }
+
+    private void test_focus_direction () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        wait_until_at (first, area.x, area.y, area.width / 2, area.height);
+
+        assert_true (manager.focus_direction (first, Direction.RIGHT));
+        wait_for (() => context.get_display ().focus_window == second);
+        assert_true (manager.focus_direction (second, Direction.LEFT));
+        wait_for (() => context.get_display ().focus_window == first);
+
+        // Nothing above and no other monitor
+        assert_false (manager.focus_direction (first, Direction.UP));
     }
 
     private void test_suspended () {
