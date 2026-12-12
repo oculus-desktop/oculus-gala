@@ -296,6 +296,101 @@ void test_window_at_finds_the_slot_under_a_point () {
     assert_true (make ().window_at (5, 5) == 0);
 }
 
+void test_drop_zone () {
+    var r = Rect (0, 0, 1000, 600);
+    assert_true (DropZone.at (r, 500, 300) == DropZone.SWAP);
+    assert_true (DropZone.at (r, 100, 300) == DropZone.LEFT);
+    assert_true (DropZone.at (r, 900, 300) == DropZone.RIGHT);
+    assert_true (DropZone.at (r, 500, 50) == DropZone.UP);
+    assert_true (DropZone.at (r, 500, 560) == DropZone.DOWN);
+    // In a corner the nearer edge decides: 10% across, 20% down is nearer the left
+    assert_true (DropZone.at (r, 100, 120) == DropZone.LEFT);
+    assert_rect (DropZone.LEFT.half (r), 0, 0, 500, 600);
+    assert_rect (DropZone.DOWN.half (r), 0, 300, 1000, 300);
+    assert_rect (DropZone.SWAP.half (r), 0, 0, 1000, 600);
+}
+
+void test_move_beside_puts_the_window_on_that_side () {
+    var layout = make ();
+    layout.insert (A);
+    layout.insert (B, A);      // A | B
+    layout.insert (C, B);      // A | (B over C)
+
+    // C goes to the left of A, inside A's half: (C | A) | B
+    assert_true (layout.move_beside (C, A, Direction.LEFT));
+    assert_rect (rect (layout, C), 0, 0, 250, 600);
+    assert_rect (rect (layout, A), 250, 0, 250, 600);
+    assert_rect (rect (layout, B), 500, 0, 500, 600);
+    assert_cmpint (layout.count (), CompareOperator.EQ, 3);
+
+    // Nothing overlaps
+    var all = layout.solve ();
+    for (int i = 0; i < all.length; i++) {
+        for (int j = i + 1; j < all.length; j++) {
+            var a = all[i].rect;
+            var b = all[j].rect;
+            assert_false (a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom);
+        }
+    }
+}
+
+void test_move_beside_above_and_below () {
+    var layout = make ();
+    layout.insert (A);
+    layout.insert (B, A);      // A | B
+    assert_true (layout.move_beside (B, A, Direction.UP));
+    assert_rect (rect (layout, B), 0, 0, 1000, 300);
+    assert_rect (rect (layout, A), 0, 300, 1000, 300);
+    assert_true (layout.move_beside (B, A, Direction.DOWN));
+    assert_rect (rect (layout, A), 0, 0, 1000, 300);
+    assert_rect (rect (layout, B), 0, 300, 1000, 300);
+}
+
+void test_move_beside_leaves_a_stack () {
+    var layout = make ();
+    layout.insert (A);
+    layout.insert (B, A);
+    layout.stack_with (B, Direction.LEFT);   // A and B in one slot
+    layout.insert (C, A);                    // C next to the stack
+    assert_cmpint (layout.stack_size (A), CompareOperator.EQ, 2);
+
+    assert_true (layout.move_beside (B, C, Direction.RIGHT));
+    assert_cmpint (layout.stack_size (A), CompareOperator.EQ, 1);
+    assert_cmpint (layout.count (), CompareOperator.EQ, 3);
+}
+
+void test_move_beside_refuses_what_does_not_fit () {
+    var layout = make ();
+    layout.insert (A);
+    layout.insert (B, A);      // A | B, each 500 wide
+    layout.insert (C, B);      // B over C on the right
+    layout.set_min_size (A, 600, 100);
+    layout.set_min_size (B, 600, 100);   // A and B would need 1200 side by side...
+    layout.solve ();
+
+    // Whatever the layout looks like now, a refused move changes nothing
+    var before = layout.solve ();
+    Rect[] saved = {};
+    foreach (var p in before) {
+        saved += p.rect;
+    }
+
+    layout.set_min_size (C, 600, 450);
+    var moved = layout.move_beside (C, A, Direction.LEFT);
+    if (!moved) {
+        var after = layout.solve ();
+        assert_cmpint (after.length, CompareOperator.EQ, before.length);
+        for (int i = 0; i < after.length; i++) {
+            assert_true (after[i].rect.equal (saved[i]));
+        }
+    }
+    assert_cmpint (layout.count (), CompareOperator.EQ, 3);
+
+    // Same slot or itself: no
+    assert_false (layout.move_beside (A, A, Direction.LEFT));
+    assert_false (layout.move_beside (A, 99, Direction.LEFT));
+}
+
 void test_unstack () {
     var layout = make ();
     layout.insert (A);
@@ -411,6 +506,11 @@ public int main (string[] args) {
     Test.add_func ("/tiling/unstack-no-room", test_unstack_without_room_leaves_the_stack_alone);
     Test.add_func ("/tiling/neighbors", test_neighbors_in_a_grid);
     Test.add_func ("/tiling/neighbor-tab", test_neighbor_reports_the_active_tab);
+    Test.add_func ("/tiling/drop-zone", test_drop_zone);
+    Test.add_func ("/tiling/move-beside", test_move_beside_puts_the_window_on_that_side);
+    Test.add_func ("/tiling/move-beside-vertical", test_move_beside_above_and_below);
+    Test.add_func ("/tiling/move-beside-from-stack", test_move_beside_leaves_a_stack);
+    Test.add_func ("/tiling/move-beside-refused", test_move_beside_refuses_what_does_not_fit);
     Test.add_func ("/tiling/window-at", test_window_at_finds_the_slot_under_a_point);
     Test.add_func ("/tiling/area-change", test_area_change_relayouts);
     Test.add_func ("/tiling/area-too-small", test_area_too_small_reports_overflow);

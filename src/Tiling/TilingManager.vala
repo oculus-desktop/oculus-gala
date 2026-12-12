@@ -14,6 +14,9 @@ public class Gala.Tiling.TilingSettings : Object {
     /** Whether a workspace tiles from the start. */
     public bool default_enabled { get; set; default = false; }
 
+    /** Whether a frame is drawn around the focused tiled window. */
+    public bool active_hint { get; set; default = true; }
+
     /** Application ids and window classes that are never tiled. */
     public string[] float_app_ids { get; set; default = {}; }
 
@@ -22,6 +25,7 @@ public class Gala.Tiling.TilingSettings : Object {
         settings.bind ("tiling-gap", result, "gap", DEFAULT);
         settings.bind ("tiling-default", result, "default-enabled", DEFAULT);
         settings.bind ("tiling-float-app-ids", result, "float-app-ids", DEFAULT);
+        settings.bind ("tiling-active-hint", result, "active-hint", DEFAULT);
         return result;
     }
 }
@@ -114,6 +118,9 @@ public class Gala.Tiling.TilingManager : Object {
     private Meta.GrabOp grab_op = Meta.GrabOp.NONE;
     private Clutter.Actor? preview = null;
     private uint64 preview_target = 0;
+    private DropZone preview_zone = DropZone.SWAP;
+    private Clutter.Actor? hint = null;
+    private unowned Meta.Window? hinted = null;
 
     private uint relayout_later_id = 0;
     private uint verify_source = 0;
@@ -137,8 +144,10 @@ public class Gala.Tiling.TilingManager : Object {
 #endif
         display.grab_op_end.connect (() => on_grab_end ());
         settings.notify["gap"].connect (() => queue_relayout ());
+        settings.notify["active-hint"].connect (update_hint);
         settings.notify["float-app-ids"].connect (() => queue_relayout ());
         notify["suspended"].connect (() => {
+            update_hint ();
             if (!suspended && dirty) {
                 queue_relayout ();
             }
@@ -407,8 +416,16 @@ public class Gala.Tiling.TilingManager : Object {
                 entry.answered = true;
             }
             schedule_verify ();
+            if (weak_window == display.focus_window) {
+                update_hint ();
+            }
         });
-        window.position_changed.connect (() => schedule_verify ());
+        window.position_changed.connect (() => {
+            schedule_verify ();
+            if (weak_window == display.focus_window) {
+                update_hint ();
+            }
+        });
 
         foreach (var property in new string[] {
             "fullscreen", "minimized", "maximized-horizontally", "maximized-vertically",
@@ -433,12 +450,17 @@ public class Gala.Tiling.TilingManager : Object {
             grabbing = null;
         }
 
+        if (hinted == window) {
+            hide_hint ();
+        }
+
         queue_relayout ();
     }
 
     private void on_focus_changed () {
         unowned var window = display.focus_window;
         if (window == null || !is_tiled (window)) {
+            update_hint ();
             return;
         }
 
@@ -446,6 +468,8 @@ public class Gala.Tiling.TilingManager : Object {
         if (workspace != null) {
             get_state (workspace).last_focused = window;
         }
+
+        update_hint ();
 
         // Focusing a hidden tab (Alt+Tab, a notification) brings it to the front of its stack
         var layout = find_layout (window);
@@ -458,6 +482,7 @@ public class Gala.Tiling.TilingManager : Object {
     public void begin_drag (Meta.Window window, Meta.GrabOp op) {
         grabbing = window;
         grab_op = op;
+        update_hint ();
 
         if (is_tiled (window) && is_move (op)) {
             window.position_changed.connect (update_preview);
@@ -473,7 +498,8 @@ public class Gala.Tiling.TilingManager : Object {
         }
 
         var target = preview_target != 0 ? window_for (preview_target) ?? find_window (window.get_workspace (), preview_target) : null;
-        finish_drag (window, op, target);
+        var zone = preview_zone;
+        finish_drag (window, op, target, zone);
     }
 
     /**
@@ -481,7 +507,7 @@ public class Gala.Tiling.TilingManager : Object {
      * split next to it; either way the layout then puts every window in its slot, so a window that was only dragged
      * a little, or dropped nowhere, goes back.
      */
-    public void finish_drag (Meta.Window window, Meta.GrabOp op, Meta.Window? over) {
+    public void finish_drag (Meta.Window window, Meta.GrabOp op, Meta.Window? over, DropZone zone = DropZone.SWAP) {
         window.position_changed.disconnect (update_preview);
         hide_preview ();
         grabbing = null;
@@ -494,7 +520,7 @@ public class Gala.Tiling.TilingManager : Object {
         }
 
         if (is_move (op)) {
-            drop (window, layout, over != null ? over.get_id () : 0);
+            drop (window, layout, over != null ? over.get_id () : 0, zone);
         } else if (is_resize (op)) {
             apply_manual_resize (window, layout, op);
         }
@@ -541,35 +567,50 @@ public class Gala.Tiling.TilingManager : Object {
             return;
         }
 
+        Graphene.Point pointer;
+        display.get_compositor ().get_backend ().get_cursor_tracker ().get_pointer (out pointer, null);
+        var zone = DropZone.at (slot, (int) pointer.x, (int) pointer.y);
+        var shown = zone.half (slot);
+
         preview_target = target;
+        preview_zone = zone;
         if (preview == null) {
             preview = new Clutter.Actor () {
                 background_color = { 53, 132, 228, 90 },
-                opacity = 255
+                opacity = 0
             };
             display.get_compositor ().get_top_window_group ().add_child (preview);
+            fade (preview, 255);
         }
 
-        preview.set_position (slot.x, slot.y);
-        preview.set_size (slot.width, slot.height);
+        preview.set_position (shown.x, shown.y);
+        preview.set_size (shown.width, shown.height);
     }
 
     private void hide_preview () {
         preview_target = 0;
+        preview_zone = DropZone.SWAP;
         if (preview != null) {
             preview.get_parent ().remove_child (preview);
             preview = null;
         }
     }
 
-    /** Dropping a window on another tile swaps them. */
-    private void drop (Meta.Window window, TileLayout layout, uint64 target) {
-        if (target != 0 && layout.swap (window.get_id (), target)) {
+    /** Dropping on the middle of another tile swaps them; dropping near its edge splits that side. */
+    private void drop (Meta.Window window, TileLayout layout, uint64 target, DropZone zone) {
+        if (target == 0) {
+            // Dropped anywhere else it goes back to its slot (a drop on another monitor changes layout when the
+            // window's monitor changes, which reconcile handles)
             return;
         }
 
-        // Dropped on another monitor: the window changes layout when its monitor changes (reconcile does that).
-        // Dropped anywhere else: it goes back to its slot.
+        switch (zone) {
+            case LEFT: layout.move_beside (window.get_id (), target, Direction.LEFT); break;
+            case RIGHT: layout.move_beside (window.get_id (), target, Direction.RIGHT); break;
+            case UP: layout.move_beside (window.get_id (), target, Direction.UP); break;
+            case DOWN: layout.move_beside (window.get_id (), target, Direction.DOWN); break;
+            default: layout.swap (window.get_id (), target); break;
+        }
     }
 
     /** Edge dragging: whatever edges were moved by hand become moves of the splits next to them. */
@@ -662,6 +703,7 @@ public class Gala.Tiling.TilingManager : Object {
         }
 
         relaid_out ();
+        update_hint ();
     }
 
     /** Makes the layouts hold exactly the windows that should be tiled now. */
@@ -1013,6 +1055,75 @@ public class Gala.Tiling.TilingManager : Object {
     /*
      * Helpers
      */
+
+    /** Fades an overlay to an opacity, or sets it at once when the user wants less motion. */
+    private void fade (Clutter.Actor actor, uint8 opacity) {
+        if (Gala.Utils.should_reduce_motion ()) {
+            actor.opacity = opacity;
+            return;
+        }
+
+        actor.save_easing_state ();
+        actor.set_easing_duration (150);
+        actor.set_easing_mode (Clutter.AnimationMode.EASE_OUT_CUBIC);
+        actor.opacity = opacity;
+        actor.restore_easing_state ();
+    }
+
+    /** Draws a frame around the focused tiled window, or removes it when there is none. */
+    private void update_hint () {
+        unowned var window = display.focus_window;
+        if (window == null || !settings.active_hint || suspended || grabbing != null || !is_tiled (window)) {
+            hide_hint ();
+            return;
+        }
+
+        var frame = window.get_frame_rect ();
+
+        const int THICKNESS = 2;
+        if (hint == null) {
+            hint = new Clutter.Actor () { opacity = 0 };
+            for (int i = 0; i < 4; i++) {
+                hint.add_child (new Clutter.Actor () { background_color = { 53, 132, 228, 255 } });
+            }
+            display.get_compositor ().get_top_window_group ().add_child (hint);
+        }
+
+        if (hinted != window) {
+            hint.opacity = 0;
+        }
+        hinted = window;
+
+        // Outside the window when the gap leaves room for it, inside otherwise
+        int out = settings.gap >= THICKNESS ? THICKNESS : 0;
+        int x = frame.x - out;
+        int y = frame.y - out;
+        int w = frame.width + 2 * out;
+        int h = frame.height + 2 * out;
+
+        unowned var top = hint.get_first_child ();
+        top.set_position (x, y);
+        top.set_size (w, THICKNESS);
+        unowned var bottom = top.get_next_sibling ();
+        bottom.set_position (x, y + h - THICKNESS);
+        bottom.set_size (w, THICKNESS);
+        unowned var left = bottom.get_next_sibling ();
+        left.set_position (x, y + THICKNESS);
+        left.set_size (THICKNESS, h - 2 * THICKNESS);
+        unowned var right = left.get_next_sibling ();
+        right.set_position (x + w - THICKNESS, y + THICKNESS);
+        right.set_size (THICKNESS, h - 2 * THICKNESS);
+
+        fade (hint, 255);
+    }
+
+    private void hide_hint () {
+        hinted = null;
+        if (hint != null) {
+            hint.get_parent ().remove_child (hint);
+            hint = null;
+        }
+    }
 
     private TileLayout? find_layout (Meta.Window window) {
         var workspace = window.get_workspace ();

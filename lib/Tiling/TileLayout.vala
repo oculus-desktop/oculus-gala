@@ -37,6 +37,51 @@ namespace Gala.Tiling {
         }
     }
 
+    /** Where on a tile a window was dropped: the middle swaps, near an edge splits that side. */
+    public enum DropZone {
+        SWAP,
+        LEFT,
+        RIGHT,
+        UP,
+        DOWN;
+
+        /** The outer quarter of each side is an edge zone; the nearest edge wins in the corners. */
+        public static DropZone at (Rect rect, int x, int y) {
+            double fx = rect.width > 0 ? (double) (x - rect.x) / rect.width : 0.5;
+            double fy = rect.height > 0 ? (double) (y - rect.y) / rect.height : 0.5;
+
+            double left = fx;
+            double right = 1.0 - fx;
+            double up = fy;
+            double down = 1.0 - fy;
+
+            double nearest = double.min (double.min (left, right), double.min (up, down));
+            if (nearest >= 0.25) {
+                return SWAP;
+            }
+
+            if (nearest == left) {
+                return LEFT;
+            } else if (nearest == right) {
+                return RIGHT;
+            } else if (nearest == up) {
+                return UP;
+            }
+            return DOWN;
+        }
+
+        /** The half of `rect` that a window dropped in this zone would get. */
+        public Rect half (Rect rect) {
+            switch (this) {
+                case LEFT: return Rect (rect.x, rect.y, rect.width / 2, rect.height);
+                case RIGHT: return Rect (rect.x + rect.width / 2, rect.y, rect.width - rect.width / 2, rect.height);
+                case UP: return Rect (rect.x, rect.y, rect.width, rect.height / 2);
+                case DOWN: return Rect (rect.x, rect.y + rect.height / 2, rect.width, rect.height - rect.height / 2);
+                default: return rect;
+            }
+        }
+    }
+
     public enum InsertResult {
         /** The window is the first one and fills the area. */
         ROOT,
@@ -495,6 +540,62 @@ namespace Gala.Tiling {
             target.append (id);
             target.active = target.length - 1;
             solve ();
+            return true;
+        }
+
+        /**
+         * Takes a window out of where it is and splits the target's slot with it, on the given side of the target.
+         * Nothing changes (and false is returned) if the windows share a slot, or if the minimum sizes would no
+         * longer fit.
+         */
+        public bool move_beside (uint64 id, uint64 target, Direction side) {
+            var leaf = find_leaf (id);
+            var target_leaf = find_leaf (target);
+            if (id == target || leaf == null || target_leaf == null || leaf == target_leaf) {
+                return false;
+            }
+
+            solve ();
+            bool was_overflowing = overflow;
+
+            // Take the window out, remembering how to put it back
+            int index = leaf.index_of (id);
+            bool was_stacked = leaf.length > 1;
+            Fork? old_parent = leaf.parent;
+            Node? old_sibling = null;
+            if (was_stacked) {
+                leaf.remove_at (index);
+            } else {
+                old_sibling = old_parent.sibling_of (leaf);
+                remove_leaf (leaf);
+            }
+
+            // Split the target's slot with it
+            var new_leaf = new Leaf ();
+            new_leaf.append (id);
+            var orientation = side == Direction.LEFT || side == Direction.RIGHT ? Orientation.HORIZONTAL : Orientation.VERTICAL;
+            var fork = wrap (target_leaf, new_leaf, orientation);
+            if (side == Direction.LEFT || side == Direction.UP) {
+                fork.first = new_leaf;
+                fork.second = target_leaf;
+            }
+
+            solve ();
+            if (overflow && !was_overflowing) {
+                // It does not fit: undo, in the reverse order
+                replace (fork, target_leaf);
+                if (was_stacked) {
+                    leaf.append (id);
+                    leaf.active = leaf.length - 1;
+                } else {
+                    replace (old_sibling, old_parent);
+                    old_sibling.parent = old_parent;
+                    leaf.parent = old_parent;
+                }
+                solve ();
+                return false;
+            }
+
             return true;
         }
 

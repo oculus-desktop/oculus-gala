@@ -32,6 +32,7 @@ public class Gala.TilingManagerTest : WindowTestCase {
         add_test ("Focus goes to the window in that direction", test_focus_direction);
         add_test ("The DBus object follows the active workspace", test_dbus_enabled);
         add_test ("Dropping a dragged window on another tile swaps them", test_drag_swap);
+        add_test ("Dropping near an edge splits that side", test_drag_split);
         add_test ("Dragging an edge moves the split", test_drag_resize);
         add_test ("Nothing moves while tiling is suspended", test_suspended);
         add_test ("A gap goes between windows and around them", test_gap);
@@ -337,6 +338,27 @@ public class Gala.TilingManagerTest : WindowTestCase {
         first.move_frame (false, 100, 100);
         manager.finish_drag (first, Meta.GrabOp.MOVING, null);
         wait_until_at (first, area.x + area.width / 2, area.y, area.width - area.width / 2, area.height);
+    }
+
+    private void test_drag_split () {
+        manager.set_enabled (workspace (), true);
+        var area = work_area ();
+
+        var first = open_window (400, 300);
+        var second = open_window (400, 300);
+        var third = open_window (400, 300);
+        wait_for (() => manager.is_tiled (first) && manager.is_tiled (second) && manager.is_tiled (third));
+        settle (1000);
+
+        // Whatever the arrangement, dropping the third on the top edge of the first puts it above the first
+        manager.begin_drag (third, Meta.GrabOp.MOVING);
+        manager.finish_drag (third, Meta.GrabOp.MOVING, first, DropZone.UP);
+        wait_for (() => third.get_frame_rect ().y < first.get_frame_rect ().y
+            && third.get_frame_rect ().x == first.get_frame_rect ().x
+            && third.get_frame_rect ().width == first.get_frame_rect ().width);
+        assert_false (overlap (first, third));
+        assert_false (overlap (second, third));
+        assert_false (overlap (first, second));
     }
 
     private void test_drag_resize () {

@@ -61,6 +61,11 @@
       <summary>Space between tiled windows (Oculus Desktop)</summary>
       <description>The gap, in logical pixels, between tiled windows and between them and the edge of the screen.</description>
     </key>
+    <key type="b" name="tiling-active-hint">
+      <default>true</default>
+      <summary>Draw a frame around the focused tiled window (Oculus Desktop)</summary>
+      <description></description>
+    </key>
     <key type="as" name="tiling-float-app-ids">
       <default>[]</default>
       <summary>Applications that are never tiled (Oculus Desktop)</summary>
