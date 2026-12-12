@@ -3,6 +3,7 @@ src_tests = [
     'DimParentEffectTest',
     'WindowSpikeTest',
     'TilingManagerTest',
+    'TilingTwoMonitorsTest',
 ]
 
 src_test_sources = ['WindowTestCase.vala']

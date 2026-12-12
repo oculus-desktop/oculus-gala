@@ -39,11 +39,13 @@ public class Gala.MockPlugin : Meta.Plugin {
  * instead of {@link Meta.Context.run_main_loop} and {@link Meta.Context.terminate}.
  */
 public abstract class Gala.MutterTestCase : Gala.TestCase {
-    private const string[] MUTTER_ARGS = {
+    private const string[] MUTTER_BASE_ARGS = {
         "--wayland", "--headless", "--no-x11",
-        "--wayland-display", "wayland-1",
-        "--virtual-monitor", "1280x720@60"
+        "--wayland-display", "wayland-1"
     };
+
+    /** How many 1280x720 virtual monitors the compositor has, side by side. The context is made once per process. */
+    protected virtual uint monitor_count { get { return 1; } }
 
     protected Meta.Context? context { get; private set; }
     protected Clutter.Stage stage { get { return (Clutter.Stage) context.get_backend ().get_stage (); } }
@@ -55,7 +57,16 @@ public abstract class Gala.MutterTestCase : Gala.TestCase {
             /* We can only create the context once, because Mutter doesn't allow recreating it */
             context = new Meta.Context ("");
 
-            unowned var unowned_args = MUTTER_ARGS;
+            string[] args = {};
+            foreach (var arg in MUTTER_BASE_ARGS) {
+                args += arg;
+            }
+            for (uint i = 0; i < monitor_count; i++) {
+                args += "--virtual-monitor";
+                args += "1280x720@60";
+            }
+
+            unowned var unowned_args = args;
             try {
                 context.configure (ref unowned_args);
             } catch (Error e) {

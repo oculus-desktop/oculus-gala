@@ -37,6 +37,11 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
 
     private bool starting = true;
 
+    private static GLib.Settings? behavior_settings;
+
+    /** Emitted when the display this panel belongs on may have changed. */
+    public signal void target_monitor_changed ();
+
     public PanelWindow (WindowManager wm, Meta.Window window, Pantheon.Desktop.Anchor anchor) {
         Object (wm: wm, window: window, anchor: anchor);
     }
@@ -49,6 +54,13 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
         });
 
         notify["anchor"].connect (position_window);
+
+        // The dock can be put on another display; the top panel always stays on the primary one
+        if (behavior_settings == null) {
+            behavior_settings = new GLib.Settings ("io.elementary.desktop.wm.behavior");
+        }
+        behavior_settings.changed["dock-monitor"].connect (on_target_monitor_changed);
+        window.display.get_context ().get_backend ().get_monitor_manager ().monitors_changed.connect (on_target_monitor_changed);
 
         unowned var workspace_manager = window.display.get_workspace_manager ();
         workspace_manager.workspace_added.connect (update_strut);
@@ -235,8 +247,31 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
         }
     }
 
+    private void on_target_monitor_changed () {
+        position_window ();
+        target_monitor_changed ();
+    }
+
+    /** The display this panel is on: the primary one, or for the dock the one chosen in Settings if it is connected. */
+    public int get_target_monitor () {
+        unowned var display = window.display;
+        int primary = display.get_primary_monitor ();
+
+        if (anchor != BOTTOM || behavior_settings == null) {
+            return primary;
+        }
+
+        var connector = behavior_settings.get_string ("dock-monitor");
+        if (connector == "") {
+            return primary;
+        }
+
+        var index = display.get_context ().get_backend ().get_monitor_manager ().get_monitor_for_connector (connector);
+        return index >= 0 && index < display.get_n_monitors () ? index : primary;
+    }
+
     protected override void get_window_position (Mtk.Rectangle window_rect, out int x, out int y) {
-        var monitor_rect = window.display.get_monitor_geometry (window.display.get_primary_monitor ());
+        var monitor_rect = window.display.get_monitor_geometry (get_target_monitor ());
         switch (anchor) {
             case TOP:
                 x = monitor_rect.x + (monitor_rect.width - window_rect.width) / 2;

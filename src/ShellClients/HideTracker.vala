@@ -65,10 +65,11 @@ public class Gala.HideTracker : Object {
         display.notify["focus-window"].connect (check_trigger_conditions);
 
         panel.notify["anchor"].connect (setup_barrier);
+        panel.target_monitor_changed.connect (setup_barrier);
 
         var monitor_manager = display.get_context ().get_backend ().get_monitor_manager ();
         monitor_manager.monitors_changed.connect (() => {
-            setup_barrier (); // Make sure barriers are still on the primary monitor
+            setup_barrier (); // Make sure barriers are still on the panel's monitor
         });
 
         setup_barrier ();
@@ -135,8 +136,9 @@ public class Gala.HideTracker : Object {
             return;
         }
 
-        var monitor_geom = display.get_monitor_geometry (display.get_primary_monitor ());
-        var scale = Utils.get_ui_scaling_factor (display, display.get_primary_monitor ());
+        var monitor = panel.get_target_monitor ();
+        var monitor_geom = display.get_monitor_geometry (monitor);
+        var scale = Utils.get_ui_scaling_factor (display, monitor);
         var offset = Utils.scale_to_int (BARRIER_OFFSET, scale);
 
         switch (panel.anchor) {
