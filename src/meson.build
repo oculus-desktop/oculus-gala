@@ -49,6 +49,7 @@ gala_bin_base_sources = files(
     'Misc/VrrManager.vala',
     'Misc/WindowTracker.vala',
     'Misc/WorkspaceManager.vala',
+    'Tiling/TilingManager.vala',
     'Misc/Zoom.vala',
     'Misc/Brightness/BrightnessManager.vala',
     'Misc/Brightness/GSDBrightnessAdapter.vala',

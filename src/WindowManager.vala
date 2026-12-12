@@ -104,6 +104,7 @@ namespace Gala {
         private Gee.HashSet<Meta.WindowActor> changing_size = new Gee.HashSet<Meta.WindowActor> ();
 
         private GLib.Settings behavior_settings;
+        private Tiling.TilingManager tiling_manager;
 
         private Gee.Map<Meta.Window, WindowGroup> overridden_window_group = new Gee.HashMap<Meta.Window, WindowGroup> ();
 
@@ -244,6 +245,28 @@ namespace Gala {
 
             display.add_keybinding ("expose-all-windows", keybinding_settings, IGNORE_AUTOREPEAT, layout_manager.window_overview.toggle);
 
+            /*auto-tiling*/
+            tiling_manager = new Tiling.TilingManager (display, Tiling.TilingSettings.from_gsettings (behavior_settings));
+            // The overview reads window sizes and reacts to them, so keep windows still while it is open
+            layout_manager.multitasking_view.notify["opened"].connect (update_tiling_suspended);
+            layout_manager.window_overview.notify["visible"].connect (update_tiling_suspended);
+
+            display.add_keybinding ("tiling-toggle", keybinding_settings, IGNORE_AUTOREPEAT, () => {
+                tiling_manager.toggle (get_display ().get_workspace_manager ().get_active_workspace ());
+            });
+            display.add_keybinding ("tiling-float", keybinding_settings, IGNORE_AUTOREPEAT, () => {
+                unowned var focused = get_display ().focus_window;
+                if (focused != null) {
+                    tiling_manager.toggle_floating (focused);
+                }
+            });
+            display.add_keybinding ("tiling-flip", keybinding_settings, IGNORE_AUTOREPEAT, () => {
+                unowned var focused = get_display ().focus_window;
+                if (focused != null) {
+                    tiling_manager.flip (focused);
+                }
+            });
+
             display.overlay_key.connect (() => {
                 launch_action (ActionKeys.OVERLAY_ACTION);
             });
@@ -291,6 +314,10 @@ namespace Gala {
                 display.get_context ().notify_ready ();
                 return GLib.Source.REMOVE;
             });
+        }
+
+        private void update_tiling_suspended () {
+            tiling_manager.suspended = layout_manager.multitasking_view.opened || layout_manager.window_overview.visible;
         }
 
         private void init_a11y () {

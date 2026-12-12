@@ -6,116 +6,15 @@
 /**
  * Phase 0 spike for auto-tiling (docs/adr/0018-gala-auto-tiling.md): can a test open real client windows in
  * the headless Mutter that MutterTestCase starts, see them as Meta.Window and move and resize them the way
- * the tiling manager will? The client is a separate process that is pointed at the test compositor's socket
- * and never at the live desktop.
+ * the tiling manager will?
  */
-public class Gala.WindowSpikeTest : MutterTestCase {
-    private const string DISPLAY_NAME = "wayland-1"; // keep in step with MutterTestCase.MUTTER_ARGS
-    private const uint TIMEOUT_SECONDS = 15;
-
-    private GenericArray<Subprocess> clients = new GenericArray<Subprocess> ();
-
+public class Gala.WindowSpikeTest : WindowTestCase {
     construct {
         add_test ("A client window shows up as a Meta.Window", test_window_appears);
         add_test ("A window can be moved and resized with move_resize_frame", test_move_resize);
         add_test ("A window is not made smaller than its minimum size", test_min_size);
         add_test ("Closing the client removes the window", test_window_removed);
     }
-
-    public override void set_up () {
-        base.set_up ();
-        // Windows are only shown once the compositor's stage is up
-        stage.show ();
-    }
-
-    public override void tear_down () {
-        for (int i = 0; i < clients.length; i++) {
-            clients[i].force_exit ();
-        }
-        clients = new GenericArray<Subprocess> ();
-        base.tear_down ();
-    }
-
-    private Meta.Window open_window (int width, int height, int min_width = 0, int min_height = 0) {
-        var display = context.get_display ();
-        Meta.Window? created = null;
-
-        var handler = display.window_created.connect ((window) => {
-            created = window;
-            quit_main_loop ();
-        });
-
-        var launcher = new SubprocessLauncher (NONE);
-        // Never inherit the live desktop's display: the client talks to the test compositor or to nothing
-        launcher.unsetenv ("DISPLAY");
-        launcher.setenv ("WAYLAND_DISPLAY", DISPLAY_NAME, true);
-        launcher.setenv ("GDK_BACKEND", "wayland", true);
-        launcher.setenv ("GSK_RENDERER", "cairo", true);
-        launcher.setenv ("GTK_A11Y", "none", true);
-        launcher.setenv ("NO_AT_BRIDGE", "1", true);
-
-        var client_path = Environment.get_variable ("GALA_TEST_CLIENT");
-        assert_true (client_path != null);
-
-        try {
-            var client = launcher.spawnv ({
-                client_path, width.to_string (), height.to_string (), min_width.to_string (), min_height.to_string ()
-            });
-            clients.add (client);
-        } catch (Error e) {
-            assert_no_error (e);
-        }
-
-        uint timeout = 0;
-        timeout = Timeout.add_seconds (TIMEOUT_SECONDS, () => {
-            timeout = 0;
-            quit_main_loop ();
-            return Source.REMOVE;
-        });
-
-        run_main_loop ();
-        if (timeout != 0) {
-            Source.remove (timeout);
-        }
-        display.disconnect (handler);
-
-        assert_true (created != null);
-        return created;
-    }
-
-    /** Runs the main loop until `done` is true, or fails after a timeout. */
-    private void wait_for (owned Gala.WindowSpikeTest.Condition done) {
-        if (done ()) {
-            return;
-        }
-
-        uint poll = 0;
-        uint timeout = 0;
-        poll = Timeout.add (50, () => {
-            if (done ()) {
-                poll = 0;
-                quit_main_loop ();
-                return Source.REMOVE;
-            }
-            return Source.CONTINUE;
-        });
-        timeout = Timeout.add_seconds (TIMEOUT_SECONDS, () => {
-            timeout = 0;
-            quit_main_loop ();
-            return Source.REMOVE;
-        });
-
-        run_main_loop ();
-        if (timeout != 0) {
-            Source.remove (timeout);
-        }
-        if (poll != 0) {
-            Source.remove (poll);
-        }
-        assert_true (done ());
-    }
-
-    private delegate bool Condition ();
 
     private void test_window_appears () {
         var window = open_window (400, 300);

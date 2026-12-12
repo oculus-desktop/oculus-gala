@@ -1,0 +1,699 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ * Oculus Desktop downstream (oculus/tiling): not for elementary upstream.
+ * Removal condition: elementary ships its own auto-tiling in Gala.
+ */
+
+/**
+ * How the tiling manager is set up. Gala fills it from GSettings; tests fill it by hand.
+ */
+public class Gala.Tiling.TilingSettings : Object {
+    /** Space between tiled windows and around them, in logical pixels. */
+    public int gap { get; set; default = 4; }
+
+    /** Whether a workspace tiles from the start. */
+    public bool default_enabled { get; set; default = false; }
+
+    /** Application ids and window classes that are never tiled. */
+    public string[] float_app_ids { get; set; default = {}; }
+
+    public static TilingSettings from_gsettings (GLib.Settings settings) {
+        var result = new TilingSettings ();
+        settings.bind ("tiling-gap", result, "gap", DEFAULT);
+        settings.bind ("tiling-default", result, "default-enabled", DEFAULT);
+        settings.bind ("tiling-float-app-ids", result, "float-app-ids", DEFAULT);
+        return result;
+    }
+}
+
+/**
+ * Auto-tiling (docs/adr/0018-gala-auto-tiling.md). Keeps one {@link TileLayout} per workspace and monitor for the
+ * workspaces that have tiling switched on, and moves the windows to where the layout puts them.
+ *
+ * All work goes through one coalesced pass before redraw. A window that does not take the size it was given is
+ * handled by a small state machine: the layout learns its minimum size, and a window that keeps fighting back, or
+ * that cannot fit at all, is floated instead of being resized forever.
+ */
+public class Gala.Tiling.TilingManager : Object {
+    /** Sizes and positions this close to the request count as equal (fractional scaling rounds). */
+    private const int TOLERANCE = 2;
+    /** How long a window gets to answer a resize before it is checked. */
+    private const uint VERIFY_DELAY_MS = 100;
+    /** This many corrections for one window within {@link CORRECTION_WINDOW_MS} make it float. */
+    private const int MAX_CORRECTIONS = 3;
+    private const int64 CORRECTION_WINDOW_MS = 500;
+    /** How much smaller than its slot a window may end up and still count as having resized in steps. */
+    private const int MAX_INCREMENT = 64;
+
+    public Meta.Display display { get; construct; }
+    public TilingSettings settings { get; construct; }
+
+    /** While true (overview open) the layout is kept up to date but windows are not moved. */
+    public bool suspended { get; set; default = false; }
+
+    /** Emitted after windows have been moved to their places. */
+    public signal void relaid_out ();
+
+    public signal void enabled_changed (Meta.Workspace workspace);
+
+    private class Tracked {
+        public Meta.Window window;
+        /** The rectangle the layout wants for this window. */
+        public Rect requested;
+        /** The rectangle we last asked the window to take. */
+        public Rect asked;
+        public bool has_asked = false;
+        /** True from asking until the window has been seen to answer. */
+        public bool pending = false;
+        /** True once the window has changed size since the last time we asked. */
+        public bool answered = false;
+        public int min_width = 0;
+        public int min_height = 0;
+
+        private int64[] corrections = {};
+
+        public Tracked (Meta.Window window) {
+            this.window = window;
+        }
+
+        /** Records a correction; returns true once there have been too many in a short time. */
+        public bool register_correction (int64 now_ms) {
+            int64[] recent = {};
+            foreach (var time in corrections) {
+                if (now_ms - time <= CORRECTION_WINDOW_MS) {
+                    recent += time;
+                }
+            }
+            recent += now_ms;
+            corrections = (owned) recent;
+            return corrections.length >= MAX_CORRECTIONS;
+        }
+    }
+
+    private class WorkspaceState {
+        public Meta.Workspace workspace;
+        public bool enabled;
+        public Gee.HashMap<int, TileLayout> layouts = new Gee.HashMap<int, TileLayout> ();
+        public unowned Meta.Window? last_focused = null;
+
+        public WorkspaceState (Meta.Workspace workspace, bool enabled) {
+            this.workspace = workspace;
+            this.enabled = enabled;
+        }
+    }
+
+    private Gee.HashMap<Meta.Workspace, WorkspaceState> states = new Gee.HashMap<Meta.Workspace, WorkspaceState> ();
+    private Gee.HashMap<Meta.Window, Tracked> tracked = new Gee.HashMap<Meta.Window, Tracked> ();
+    private Gee.HashSet<Meta.Window> floating = new Gee.HashSet<Meta.Window> ();
+    private Gee.HashSet<Meta.Window> connected = new Gee.HashSet<Meta.Window> ();
+    private unowned Meta.Window? grabbing = null;
+
+    private uint relayout_later_id = 0;
+    private uint verify_source = 0;
+    private bool dirty = false;
+
+    public TilingManager (Meta.Display display, TilingSettings settings) {
+        Object (display: display, settings: settings);
+    }
+
+    construct {
+        display.window_created.connect (on_window_created);
+        display.window_entered_monitor.connect (() => queue_relayout ());
+        display.window_left_monitor.connect (() => queue_relayout ());
+        display.workareas_changed.connect (() => queue_relayout ());
+        display.notify["focus-window"].connect (on_focus_changed);
+        display.get_workspace_manager ().workspace_removed.connect (() => prune_workspaces ());
+#if HAS_MUTTER51
+        display.grab_op_begin.connect ((window, op, sprite) => on_grab_begin (window));
+#else
+        display.grab_op_begin.connect ((window, op) => on_grab_begin (window));
+#endif
+        display.grab_op_end.connect (() => on_grab_end ());
+        settings.notify["gap"].connect (() => queue_relayout ());
+        settings.notify["float-app-ids"].connect (() => queue_relayout ());
+        notify["suspended"].connect (() => {
+            if (!suspended && dirty) {
+                queue_relayout ();
+            }
+        });
+
+        foreach (unowned var window in display.list_all_windows ()) {
+            connect_window (window);
+        }
+    }
+
+    ~TilingManager () {
+        if (verify_source != 0) {
+            Source.remove (verify_source);
+        }
+    }
+
+    /*
+     * Public API
+     */
+
+    public bool is_enabled (Meta.Workspace workspace) {
+        return get_state (workspace).enabled;
+    }
+
+    public void set_enabled (Meta.Workspace workspace, bool enabled) {
+        var state = get_state (workspace);
+        if (state.enabled == enabled) {
+            return;
+        }
+
+        state.enabled = enabled;
+        if (!enabled) {
+            foreach (var layout in state.layouts.values) {
+                foreach (var id in layout.windows ()) {
+                    var window = window_for (id);
+                    if (window != null) {
+                        tracked.unset (window);
+                    }
+                }
+            }
+            state.layouts.clear ();
+        }
+
+        enabled_changed (workspace);
+        queue_relayout ();
+    }
+
+    public void toggle (Meta.Workspace workspace) {
+        set_enabled (workspace, !is_enabled (workspace));
+    }
+
+    /** True if the window is in a layout at the moment. */
+    public bool is_tiled (Meta.Window window) {
+        return find_layout (window) != null;
+    }
+
+    /** Takes a window out of tiling, or puts it back. */
+    public void toggle_floating (Meta.Window window) {
+        if (floating.contains (window)) {
+            floating.remove (window);
+        } else {
+            floating.add (window);
+        }
+
+        queue_relayout ();
+    }
+
+    public bool is_floated (Meta.Window window) {
+        return floating.contains (window);
+    }
+
+    /** Flips the split the window sits in between side by side and one above the other. */
+    public bool flip (Meta.Window window) {
+        var layout = find_layout (window);
+        if (layout == null || !layout.flip (window.get_id ())) {
+            return false;
+        }
+
+        queue_relayout ();
+        return true;
+    }
+
+    /** The slot the layout has for a window, if it is tiled. */
+    public Rect? slot_of (Meta.Window window) {
+        var layout = find_layout (window);
+        return layout != null ? layout.rect_of (window.get_id ()) : null;
+    }
+
+    /*
+     * Events
+     */
+
+    private void on_window_created (Meta.Window window) {
+        connect_window (window);
+        queue_relayout ();
+    }
+
+    private void connect_window (Meta.Window window) {
+        if (!connected.add (window)) {
+            return;
+        }
+
+        // The lambdas must not hold a strong reference to the window they are connected to
+        unowned var weak_window = window;
+        window.unmanaged.connect (() => on_unmanaged (weak_window));
+        window.workspace_changed.connect (() => queue_relayout ());
+        window.shown.connect (() => queue_relayout ());
+        window.size_changed.connect (() => {
+            var entry = tracked.get (weak_window);
+            if (entry != null) {
+                entry.answered = true;
+            }
+            schedule_verify ();
+        });
+        window.position_changed.connect (() => schedule_verify ());
+
+        foreach (var property in new string[] {
+            "fullscreen", "minimized", "maximized-horizontally", "maximized-vertically",
+            "on-all-workspaces", "skip-taskbar", "window-type"
+        }) {
+            window.notify[property].connect (() => queue_relayout ());
+        }
+    }
+
+    private void on_unmanaged (Meta.Window window) {
+        connected.remove (window);
+        tracked.unset (window);
+        floating.remove (window);
+
+        foreach (var state in states.values) {
+            if (state.last_focused == window) {
+                state.last_focused = null;
+            }
+        }
+
+        if (grabbing == window) {
+            grabbing = null;
+        }
+
+        queue_relayout ();
+    }
+
+    private void on_focus_changed () {
+        unowned var window = display.focus_window;
+        if (window == null || !is_tiled (window)) {
+            return;
+        }
+
+        var workspace = window.get_workspace ();
+        if (workspace != null) {
+            get_state (workspace).last_focused = window;
+        }
+    }
+
+    private void on_grab_begin (Meta.Window window) {
+        grabbing = window;
+    }
+
+    private void on_grab_end () {
+        grabbing = null;
+        // A tiled window that was dragged or resized by hand goes back to its slot
+        queue_relayout ();
+    }
+
+    private void prune_workspaces () {
+        var gone = new Gee.ArrayList<Meta.Workspace> ();
+        var manager = display.get_workspace_manager ();
+        foreach (var workspace in states.keys) {
+            if (workspace.index () < 0 || workspace.index () >= manager.get_n_workspaces ()
+                || manager.get_workspace_by_index (workspace.index ()) != workspace) {
+                gone.add (workspace);
+            }
+        }
+
+        foreach (var workspace in gone) {
+            states.unset (workspace);
+        }
+    }
+
+    /*
+     * Relayout
+     */
+
+    private WorkspaceState get_state (Meta.Workspace workspace) {
+        var state = states.get (workspace);
+        if (state == null) {
+            state = new WorkspaceState (workspace, settings.default_enabled);
+            states.set (workspace, state);
+        }
+        return state;
+    }
+
+    private void queue_relayout () {
+        dirty = true;
+        if (suspended || relayout_later_id != 0) {
+            return;
+        }
+
+        unowned var laters = display.get_compositor ().get_laters ();
+        relayout_later_id = laters.add (Meta.LaterType.BEFORE_REDRAW, () => {
+            relayout_later_id = 0;
+            relayout ();
+            return Source.REMOVE;
+        });
+    }
+
+    private void relayout () {
+        if (suspended) {
+            return;
+        }
+
+        dirty = false;
+
+        // Tiling gets switched on for workspaces lazily, so make sure every workspace has a state
+        foreach (unowned var workspace in display.get_workspace_manager ().get_workspaces ()) {
+            get_state (workspace);
+        }
+
+        foreach (var state in states.values) {
+            if (state.enabled) {
+                reconcile (state);
+                apply (state);
+            }
+        }
+
+        relaid_out ();
+    }
+
+    /** Makes the layouts hold exactly the windows that should be tiled now. */
+    private void reconcile (WorkspaceState state) {
+        var desired = new Gee.HashMap<int, Gee.ArrayList<Meta.Window>> ();
+
+        foreach (unowned var window in state.workspace.list_windows ()) {
+            if (!is_tileable (window)) {
+                continue;
+            }
+
+            int monitor = window.get_monitor ();
+            if (!desired.has_key (monitor)) {
+                desired.set (monitor, new Gee.ArrayList<Meta.Window> ());
+            }
+            desired.get (monitor).add (window);
+        }
+
+        // Take out what has gone or moved to another monitor
+        var empty = new Gee.ArrayList<int> ();
+        foreach (var entry in state.layouts.entries) {
+            var layout = entry.value;
+            foreach (var id in layout.windows ()) {
+                var window = window_for (id) ?? find_window (state.workspace, id);
+                if (window == null || !desired.has_key (entry.key) || !desired.get (entry.key).contains (window)) {
+                    layout.remove (id);
+                    if (window != null) {
+                        tracked.unset (window);
+                    }
+                }
+            }
+
+            if (layout.is_empty ()) {
+                empty.add (entry.key);
+            }
+        }
+
+        foreach (var monitor in empty) {
+            state.layouts.unset (monitor);
+        }
+
+        // Add what is new, oldest window first so that the result does not depend on event order
+        foreach (var entry in desired.entries) {
+            var windows = entry.value;
+            windows.sort ((a, b) => {
+                var id_a = a.get_id ();
+                var id_b = b.get_id ();
+                return id_a < id_b ? -1 : (id_a > id_b ? 1 : 0);
+            });
+
+            uint64 previous = 0;
+            foreach (var window in windows) {
+                var layout = state.layouts.get (entry.key);
+                if (layout != null && layout.contains (window.get_id ())) {
+                    previous = window.get_id ();
+                    continue;
+                }
+
+                if (layout == null) {
+                    layout = new TileLayout (Rect (0, 0, 0, 0), settings.gap);
+                    state.layouts.set (entry.key, layout);
+                }
+
+                insert (state, layout, entry.key, window, previous);
+                if (layout.contains (window.get_id ())) {
+                    previous = window.get_id ();
+                }
+            }
+        }
+    }
+
+    private void insert (WorkspaceState state, TileLayout layout, int monitor, Meta.Window window, uint64 previous) {
+        var work_area = state.workspace.get_work_area_for_monitor (monitor);
+        layout.area = Rect (work_area.x, work_area.y, work_area.width, work_area.height);
+        layout.gap = settings.gap;
+
+        var entry = tracked.get (window);
+        if (entry == null) {
+            entry = new Tracked (window);
+            tracked.set (window, entry);
+        }
+        layout.set_min_size (window.get_id (), entry.min_width, entry.min_height);
+
+        // Next to the window that was focused last; failing that, next to the one added just before this
+        uint64 near = previous;
+        if (state.last_focused != null && layout.contains (state.last_focused.get_id ())) {
+            near = state.last_focused.get_id ();
+        }
+
+        if (layout.insert (window.get_id (), near) == InsertResult.STACKED) {
+            // Stacks arrive with phase 2; until then a window that cannot fit floats
+            layout.remove (window.get_id ());
+            tracked.unset (window);
+            floating.add (window);
+            debug ("Tiling: %s does not fit, floating it", window.title ?? "window");
+        }
+    }
+
+    /** Moves the windows to their slots. */
+    private void apply (WorkspaceState state) {
+        foreach (var entry in state.layouts.entries) {
+            var layout = entry.value;
+            var work_area = state.workspace.get_work_area_for_monitor (entry.key);
+            layout.gap = settings.gap;
+            layout.area = Rect (work_area.x, work_area.y, work_area.width, work_area.height);
+
+            foreach (var placement in layout.solve ()) {
+                if (!placement.visible) {
+                    continue;
+                }
+
+                var window = window_for (placement.id) ?? find_window (state.workspace, placement.id);
+                if (window == null || window == grabbing) {
+                    continue;
+                }
+
+                request (window, placement.rect);
+            }
+        }
+
+        schedule_verify ();
+    }
+
+    private void request (Meta.Window window, Rect slot) {
+        var entry = tracked.get (window);
+        if (entry == null) {
+            entry = new Tracked (window);
+            tracked.set (window, entry);
+        }
+        entry.requested = slot;
+
+        var frame = window.get_frame_rect ();
+        if (close_to (frame, slot)) {
+            entry.pending = false;
+            return;
+        }
+
+        // The window already answered this exact request with something a little smaller (a terminal that resizes
+        // in character cells): leave it be instead of asking again and again. A window that has not changed has
+        // been ignored (for example before it was shown), and one that is far smaller than its slot has not
+        // answered the request either, so both are asked again.
+        if (entry.has_asked && entry.answered && entry.asked.equal (slot) && almost_fills (frame, slot)) {
+            entry.pending = false;
+            return;
+        }
+
+        entry.asked = slot;
+        entry.has_asked = true;
+        entry.answered = false;
+        entry.pending = true;
+        window.move_resize_frame (false, slot.x, slot.y, slot.width, slot.height);
+    }
+
+    /*
+     * The state machine for windows that don't take the size they are given
+     */
+
+    private void schedule_verify () {
+        if (verify_source != 0) {
+            return;
+        }
+
+        verify_source = Timeout.add (VERIFY_DELAY_MS, () => {
+            verify_source = 0;
+            verify ();
+            return Source.REMOVE;
+        });
+    }
+
+    private void verify () {
+        bool relayout_needed = false;
+        int64 now = GLib.get_monotonic_time () / 1000;
+
+        // float_window changes the map, so walk a copy
+        var entries = new Gee.ArrayList<Tracked> ();
+        entries.add_all (tracked.values);
+
+        foreach (var entry in entries) {
+            if (!entry.pending || entry.window == grabbing) {
+                continue;
+            }
+
+            var window = entry.window;
+            var frame = window.get_frame_rect ();
+            var slot = entry.requested;
+
+            if (close_to (frame, slot) || (fits_in (frame, slot) && positioned (frame, slot))) {
+                entry.pending = false;
+                continue;
+            }
+
+            if (frame.width > slot.width + TOLERANCE || frame.height > slot.height + TOLERANCE) {
+                // Refused: the window is bigger than its slot, so that must be its smallest size
+                // Only the dimension that was refused tells us anything about the minimum
+                if (frame.width > slot.width + TOLERANCE) {
+                    entry.min_width = int.max (entry.min_width, frame.width);
+                }
+                if (frame.height > slot.height + TOLERANCE) {
+                    entry.min_height = int.max (entry.min_height, frame.height);
+                }
+                entry.pending = false;
+
+                var layout = find_layout (window);
+                if (layout != null) {
+                    layout.set_min_size (window.get_id (), entry.min_width, entry.min_height);
+                    layout.solve ();
+                    if (layout.overflow) {
+                        float_window (window, "does not fit");
+                        relayout_needed = true;
+                        continue;
+                    }
+                }
+            }
+
+            if (entry.register_correction (now)) {
+                float_window (window, "keeps resisting");
+                relayout_needed = true;
+                continue;
+            }
+
+            // Ask again, once
+            entry.has_asked = false;
+            relayout_needed = true;
+        }
+
+        if (relayout_needed) {
+            queue_relayout ();
+        }
+    }
+
+    private void float_window (Meta.Window window, string reason) {
+        debug ("Tiling: floating %s (%s)", window.title ?? "window", reason);
+        floating.add (window);
+        tracked.unset (window);
+    }
+
+    /*
+     * Which windows tile
+     */
+
+    private bool is_tileable (Meta.Window window) {
+        if (window.get_window_type () != Meta.WindowType.NORMAL
+            || window.is_override_redirect ()
+            || window.is_attached_dialog ()
+            || window.get_transient_for () != null) {
+            return false;
+        }
+
+        if (!window.allows_resize () || !window.allows_move ()) {
+            return false;
+        }
+
+        if (window.fullscreen || window.minimized
+            || window.maximized_horizontally || window.maximized_vertically) {
+            return false;
+        }
+
+        if (window.on_all_workspaces || window.skip_taskbar || floating.contains (window)) {
+            return false;
+        }
+
+        return !is_float_listed (window);
+    }
+
+    private bool is_float_listed (Meta.Window window) {
+        foreach (var id in settings.float_app_ids) {
+            if (id == window.get_gtk_application_id () || id == window.get_sandboxed_app_id ()
+                || id == window.get_wm_class ()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /*
+     * Helpers
+     */
+
+    private TileLayout? find_layout (Meta.Window window) {
+        var workspace = window.get_workspace ();
+        if (workspace == null) {
+            return null;
+        }
+
+        var state = states.get (workspace);
+        if (state == null) {
+            return null;
+        }
+
+        foreach (var layout in state.layouts.values) {
+            if (layout.contains (window.get_id ())) {
+                return layout;
+            }
+        }
+
+        return null;
+    }
+
+    private Meta.Window? window_for (uint64 id) {
+        foreach (var window in tracked.keys) {
+            if (window.get_id () == id) {
+                return window;
+            }
+        }
+
+        return null;
+    }
+
+    private Meta.Window? find_window (Meta.Workspace workspace, uint64 id) {
+        foreach (unowned var window in workspace.list_windows ()) {
+            if (window.get_id () == id) {
+                return window;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool close_to (Mtk.Rectangle frame, Rect slot) {
+        return (frame.x - slot.x).abs () <= TOLERANCE && (frame.y - slot.y).abs () <= TOLERANCE
+            && (frame.width - slot.width).abs () <= TOLERANCE && (frame.height - slot.height).abs () <= TOLERANCE;
+    }
+
+    /** No bigger than the slot (within tolerance): a smaller window is fine, a bigger one is a refusal. */
+    private static bool fits_in (Mtk.Rectangle frame, Rect slot) {
+        return frame.width <= slot.width + TOLERANCE && frame.height <= slot.height + TOLERANCE;
+    }
+
+    /** Within one resize step of the slot: no bigger, and not much smaller. */
+    private static bool almost_fills (Mtk.Rectangle frame, Rect slot) {
+        return fits_in (frame, slot) && slot.width - frame.width <= MAX_INCREMENT
+            && slot.height - frame.height <= MAX_INCREMENT && positioned (frame, slot);
+    }
+
+    private static bool positioned (Mtk.Rectangle frame, Rect slot) {
+        return (frame.x - slot.x).abs () <= TOLERANCE && (frame.y - slot.y).abs () <= TOLERANCE;
+    }
+}

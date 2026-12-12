@@ -49,6 +49,24 @@
         variable refresh rate mode while a fullscreen window is on it or Game Mode is active. always uses the
         variable mode whenever a monitor offers one.</description>
     </key>
+    <key type="b" name="tiling-default">
+      <default>false</default>
+      <summary>Tile windows automatically on new workspaces (Oculus Desktop)</summary>
+      <description>Whether a workspace starts with auto-tiling switched on. It can be toggled per workspace with
+        the tiling-toggle shortcut.</description>
+    </key>
+    <key type="i" name="tiling-gap">
+      <range min="0" max="64"/>
+      <default>4</default>
+      <summary>Space between tiled windows (Oculus Desktop)</summary>
+      <description>The gap, in logical pixels, between tiled windows and between them and the edge of the screen.</description>
+    </key>
+    <key type="as" name="tiling-float-app-ids">
+      <default>[]</default>
+      <summary>Applications that are never tiled (Oculus Desktop)</summary>
+      <description>Application ids, sandboxed app ids and window classes of windows that stay floating when
+        auto-tiling is on.</description>
+    </key>
     <key enum="GalaActionType" name="hotcorner-topleft">
       <default>"none"</default>
       <summary>Action for the top left corner</summary>
@@ -224,6 +242,21 @@
       <default><![CDATA[['<Super>f']]]></default>
       <summary>The shortcut to enable picture-in-picture window</summary>
       <description>The shortcut to show the selection area to choose a window.</description>
+    </key>
+    <key type="as" name="tiling-toggle">
+      <default><![CDATA[['<Super>y']]]></default>
+      <summary>Toggle auto-tiling on the current workspace (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-float">
+      <default><![CDATA[['<Super>g']]]></default>
+      <summary>Float or tile the focused window (Oculus Desktop)</summary>
+      <description></description>
+    </key>
+    <key type="as" name="tiling-flip">
+      <default><![CDATA[['<Super>r']]]></default>
+      <summary>Flip the split the focused window is in (Oculus Desktop)</summary>
+      <description></description>
     </key>
   </schema>
 

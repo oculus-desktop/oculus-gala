@@ -2,9 +2,10 @@ src_tests = [
     'BarrierTest',
     'DimParentEffectTest',
     'WindowSpikeTest',
+    'TilingManagerTest',
 ]
 
-src_test_sources = []
+src_test_sources = ['WindowTestCase.vala']
 foreach test : src_tests
     src_test_sources += test + '.vala'
 endforeach
