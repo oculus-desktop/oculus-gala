@@ -25,3 +25,4 @@ common_test_sources = files(
 subdir('lib')
 subdir('src')
 subdir('vrr')
+subdir('tiling')

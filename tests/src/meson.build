@@ -1,6 +1,7 @@
 src_tests = [
     'BarrierTest',
     'DimParentEffectTest',
+    'WindowSpikeTest',
 ]
 
 src_test_sources = []
@@ -23,7 +24,22 @@ src_test_executable = executable(
     install: false,
 )
 
+# A real Wayland client for the tests that need windows
+test_client = executable(
+    'com.oculusdesktop.gala.test-client',
+    'TestClient.vala',
+    dependencies: [gtk4_dep, glib_dep, gobject_dep],
+    install: false,
+)
+
 foreach test : src_tests
-    test(test, dbus_runner, args: ['--', src_test_executable, 'Gala' + test], suite: ['Gala', 'Gala/src'], is_parallel: true)
+    test(
+        test,
+        dbus_runner,
+        args: ['--', src_test_executable, 'Gala' + test],
+        env: {'GALA_TEST_CLIENT': test_client.full_path()},
+        suite: ['Gala', 'Gala/src'],
+        is_parallel: true
+    )
 endforeach
 

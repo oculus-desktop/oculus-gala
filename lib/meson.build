@@ -48,7 +48,8 @@ gala_lib_sources = files(
     'Widgets/Root.vala',
     'Widgets/Text.vala',
     'Widgets/Widget.vala',
-    'Widgets/WindowIcon.vala'
+    'Widgets/WindowIcon.vala',
+    'Tiling/TileLayout.vala'
 )
 
 gala_resources = gnome.compile_resources(

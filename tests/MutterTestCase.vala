@@ -6,7 +6,27 @@
  */
 
 public class Gala.MockPlugin : Meta.Plugin {
+    /* Windows are shown, hidden and resized without animations, so tests that open client windows see them
+     * mapped at once. */
+    public override void map (Meta.WindowActor actor) {
+        map_completed (actor);
+    }
 
+    public override void destroy (Meta.WindowActor actor) {
+        destroy_completed (actor);
+    }
+
+    public override void minimize (Meta.WindowActor actor) {
+        minimize_completed (actor);
+    }
+
+    public override void unminimize (Meta.WindowActor actor) {
+        unminimize_completed (actor);
+    }
+
+    public override void size_change (Meta.WindowActor actor, Meta.SizeChange which_change, Mtk.Rectangle old_frame_rect, Mtk.Rectangle old_buffer_rect) {
+        size_change_completed (actor);
+    }
 }
 
 /**
