@@ -34,7 +34,9 @@ public abstract class Gala.WindowTestCase : MutterTestCase {
         base.tear_down ();
     }
 
-    protected Meta.Window open_window (int width, int height, int min_width = 0, int min_height = 0) {
+    protected Meta.Window open_window (
+        int width, int height, int min_width = 0, int min_height = 0, string mode = ""
+    ) {
         var display = context.get_display ();
         Meta.Window? created = null;
 
@@ -57,7 +59,7 @@ public abstract class Gala.WindowTestCase : MutterTestCase {
 
         try {
             var client = launcher.spawnv ({
-                client_path, width.to_string (), height.to_string (), min_width.to_string (), min_height.to_string ()
+                client_path, width.to_string (), height.to_string (), min_width.to_string (), min_height.to_string (), mode
             });
             clients.add (client);
         } catch (Error e) {

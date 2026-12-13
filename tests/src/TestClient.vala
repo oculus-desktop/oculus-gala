@@ -5,7 +5,8 @@
 
 /**
  * A minimal Wayland client for the window-level tests: opens one window and stays until it is killed.
- * Usage: test-client WIDTH HEIGHT [MIN_WIDTH MIN_HEIGHT]
+ * Usage: test-client WIDTH HEIGHT [MIN_WIDTH MIN_HEIGHT [adopt-and-close]]
+ * With "adopt-and-close" it then opens a second window, makes it a child of the first and closes it again.
  */
 int main (string[] args) {
     if (args.length < 3) {
@@ -26,6 +27,25 @@ int main (string[] args) {
     }
 
     window.present ();
+    if (args.length >= 6 && args[5] == "adopt-and-close") {
+        var second = new Gtk.Window () { title = "gala-test-child", default_width = 200, default_height = 100 };
+        // Pauses long enough for the compositor to have tracked each state
+        Timeout.add (1000, () => {
+            // Gives the second window a WM_CLASS of its own
+            Environment.set_prgname ("gala-test-child");
+            second.present ();
+            return Source.REMOVE;
+        });
+        Timeout.add (2000, () => {
+            second.set_transient_for (window);
+            return Source.REMOVE;
+        });
+        Timeout.add (3000, () => {
+            second.destroy ();
+            return Source.REMOVE;
+        });
+    }
+
     new MainLoop ().run ();
     return 0;
 }

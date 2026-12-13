@@ -2,6 +2,7 @@ src_tests = [
     'BarrierTest',
     'DimParentEffectTest',
     'WindowSpikeTest',
+    'WindowTrackerTest',
     'TilingManagerTest',
     'TilingTwoMonitorsTest',
 ]

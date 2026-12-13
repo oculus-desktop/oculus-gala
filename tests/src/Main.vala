@@ -8,6 +8,7 @@ namespace Gala {
         TestRunner.register_test (typeof (BarrierTest));
         TestRunner.register_test (typeof (DimParentEffectTest));
         TestRunner.register_test (typeof (WindowSpikeTest));
+        TestRunner.register_test (typeof (WindowTrackerTest));
         TestRunner.register_test (typeof (TilingManagerTest));
         TestRunner.register_test (typeof (TilingTwoMonitorsTest));
         return TestRunner.run (args);

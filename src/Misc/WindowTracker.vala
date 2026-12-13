@@ -370,7 +370,9 @@ public class Gala.WindowTracker : GLib.Object {
     }
 
     private void disassociate_window (Meta.Window window) {
-        var app = get_app_for_window (window);
+        // The app the window was filed under. Matching it again can give another one, once the window has gained a
+        // parent or changed its type or class, and it would then stay with the old app after closing.
+        unowned Gala.App? app = window_to_app.lookup (window);
         if (app == null) {
             return;
         }
@@ -381,6 +383,7 @@ public class Gala.WindowTracker : GLib.Object {
         window.unmanaged.disconnect (on_unmanaged);
 
         app.remove_window (window);
+        // Last: the table holds the reference that kept the app alive until here
         window_to_app.remove (window);
     }
 }
