@@ -27,6 +27,7 @@ gala_bin_base_sources = files(
     'HotCorners/Barrier.vala',
     'HotCorners/HotCorner.vala',
     'HotCorners/HotCornerManager.vala',
+    'Misc/AppQuitter.vala',
     'Misc/BlurManager.vala',
     'Misc/DaemonManager.vala',
     'Misc/DBusAccelerator.vala',

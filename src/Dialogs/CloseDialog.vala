@@ -39,6 +39,16 @@ public class Gala.CloseDialog : AccessDialog, Meta.CloseDialog {
 
         hidden_by_mutter = false;
 
+        // The user asked this app to quit, so AppQuitter does the asking. Wait here, so that
+        // two dialogs don't pile up.
+        if (app != null && AppQuitter.is_quitting (app.id)) {
+            Idle.add (() => {
+                on_response (1);
+                return Source.REMOVE;
+            });
+            return;
+        }
+
         try {
             var our_pid = new Credentials ().get_unix_pid ();
             if (our_pid == window.get_pid ()) {

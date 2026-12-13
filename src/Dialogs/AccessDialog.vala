@@ -33,6 +33,8 @@ public class Gala.AccessDialog : Object {
     public string icon { get; construct set; }
     public string accept_label { get; set; }
     public string deny_label { get; set; }
+    public bool destructive { get; set; default = false; }
+    public bool is_shown { get { return path != null; } }
 
     private const string PANTHEON_PORTAL_NAME = "org.freedesktop.impl.portal.desktop.pantheon";
     private const string FDO_PORTAL_PATH = "/org/freedesktop/portal/desktop";
@@ -86,7 +88,7 @@ public class Gala.AccessDialog : Object {
         options["deny_label"] = deny_label;
         options["icon"] = icon;
 
-        if (this is CloseDialog) {
+        if (this is CloseDialog || destructive) {
             options["destructive"] = true;
         }
 

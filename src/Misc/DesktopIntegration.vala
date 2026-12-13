@@ -266,6 +266,10 @@ public class Gala.DesktopIntegration : GLib.Object {
         window_overview.open (hints);
     }
 
+    public void quit_app (string app_id) throws IOError, DBusError {
+        AppQuitter.quit (wm.get_display (), app_id);
+    }
+
     public void reorder_workspace (int index, int new_index) throws DBusError, IOError {
         unowned var workspace_manager = wm.get_display ().get_workspace_manager ();
         unowned var workspace = workspace_manager.get_workspace_by_index (index);
