@@ -185,6 +185,11 @@
       <default><![CDATA[['<Super>minus', '<Super>KP_Subtract']]]></default>
       <summary>Zoom out</summary>
     </key>
+    <key type="as" name="minimize-all">
+      <default><![CDATA[['<Super>d']]]></default>
+      <summary>Minimize all windows, including fullscreen ones (Oculus Desktop)</summary>
+      <description></description>
+    </key>
     <key type="as" name="expose-all-windows">
       <default><![CDATA[['<Super>a']]]></default>
       <summary>Shortcut to open the window overview for all windows</summary>

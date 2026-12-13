@@ -241,6 +241,9 @@ namespace Gala {
             display.add_keybinding ("panel-main-menu", keybinding_settings, IGNORE_AUTOREPEAT, handle_applications_menu);
             display.add_keybinding ("terminal", keybinding_settings, IGNORE_AUTOREPEAT, () => launch_action (ActionKeys.TERMINAL_ACTION));
 
+            // NON_MASKABLE: games that grab the keyboard must not be able to swallow this one
+            display.add_keybinding ("minimize-all", keybinding_settings, IGNORE_AUTOREPEAT | NON_MASKABLE, minimize_all_windows);
+
             display.add_keybinding ("toggle-multitasking-view", keybinding_settings, IGNORE_AUTOREPEAT, layout_manager.multitasking_view.toggle);
 
             display.add_keybinding ("expose-all-windows", keybinding_settings, IGNORE_AUTOREPEAT, layout_manager.window_overview.toggle);
@@ -415,6 +418,32 @@ namespace Gala {
             }
 
             return Clutter.EVENT_STOP;
+        }
+
+        /**
+         * Minimizes every window on every workspace, including fullscreen ones.
+         */
+        private void minimize_all_windows () {
+            unowned var display = get_display ();
+
+            var windows = new SList<Meta.Window> ();
+            foreach (unowned var window in display.list_all_windows ()) {
+                if (window.minimized || window.is_override_redirect () || window.skip_taskbar
+                    || ShellClientsManager.get_instance ().is_shell_window (window)) {
+                    continue;
+                }
+
+                // Dialogs with a parent are hidden along with it
+                if (window.window_type == NORMAL
+                    || ((window.window_type == DIALOG || window.window_type == MODAL_DIALOG) && window.get_transient_for () == null)) {
+                    windows.prepend (window);
+                }
+            }
+
+            // Bottom to top, so focus does not jump from window to window on the way down
+            foreach (unowned var window in display.sort_windows_by_stacking (windows)) {
+                window.minimize ();
+            }
         }
 
         private void handle_cycle_workspaces (Meta.Display display, Meta.Window? window, Clutter.KeyEvent? event,
