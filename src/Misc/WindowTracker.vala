@@ -88,20 +88,12 @@ public class Gala.WindowTracker : GLib.Object {
         return get_app_from_pid (pid);
     }
 
-    private static bool check_app_id_prefix (Gala.App app, string? prefix) {
-        if (prefix == null) {
-            return true;
-        }
-
-        return app.id.has_prefix (prefix);
+    private static bool check_app_id_sandbox (Gala.App app, string? sandbox_id) {
+        return sandbox_id == null || Gala.Utils.id_belongs_to_sandbox (app.id, sandbox_id);
     }
 
     private unowned Gala.App? get_app_from_window_wmclass (Meta.Window window) {
-        string? app_prefix = null;
         unowned string? sandbox_id = window.get_sandboxed_app_id ();
-        if (sandbox_id != null) {
-            app_prefix = "%s.".printf (sandbox_id);
-        }
 
         /* Notes on the heuristics used here:
         much of the complexity here comes from the desire to support
@@ -143,26 +135,26 @@ public class Gala.WindowTracker : GLib.Object {
         unowned var appsys = Gala.AppSystem.get_default ();
 
         unowned Gala.App? app = appsys.lookup_startup_wmclass (wm_instance);
-        if (app != null && check_app_id_prefix (app, app_prefix)) {
+        if (app != null && check_app_id_sandbox (app, sandbox_id)) {
             return app;
         }
 
         /* then try a match from WM_CLASS to StartupWMClass */
         unowned string wm_class = window.get_wm_class ();
         app = appsys.lookup_startup_wmclass (wm_class);
-        if (app != null && check_app_id_prefix (app, app_prefix)) {
+        if (app != null && check_app_id_sandbox (app, sandbox_id)) {
             return app;
         }
 
         /* then try a match from WM_CLASS (instance part) to .desktop */
         app = appsys.lookup_desktop_wmclass (wm_instance);
-        if (app != null && check_app_id_prefix (app, app_prefix)) {
+        if (app != null && check_app_id_sandbox (app, sandbox_id)) {
             return app;
         }
 
         /* finally, try a match from WM_CLASS to .desktop */
         app = appsys.lookup_desktop_wmclass (wm_class);
-        if (app != null && check_app_id_prefix (app, app_prefix)) {
+        if (app != null && check_app_id_sandbox (app, sandbox_id)) {
             return app;
         }
 

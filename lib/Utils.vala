@@ -136,18 +136,20 @@ namespace Gala {
             return new ThemedIcon ("application-default-icon");
         }
 
+        /**
+         * Whether the launcher with desktop_id may claim the windows of the sandboxed app sandbox_id: the sandbox's own
+         * launchers, plus the Steam game launchers the settings daemon writes, which aren't named after Steam.
+         */
+        public static bool id_belongs_to_sandbox (string desktop_id, string sandbox_id) {
+            if (sandbox_id == "com.valvesoftware.Steam" && desktop_id.has_prefix ("com.oculusdesktop.steamgame.")) {
+                return true;
+            }
+
+            return desktop_id.has_prefix ("%s.".printf (sandbox_id));
+        }
+
         private static bool check_app_prefix (GLib.DesktopAppInfo app, string? sandbox_id) {
-            if (sandbox_id == null) {
-                return true;
-            }
-
-            var prefix = "%s.".printf (sandbox_id);
-
-            if (app.get_id ().has_prefix (prefix)) {
-                return true;
-            }
-
-            return false;
+            return sandbox_id == null || id_belongs_to_sandbox (app.get_id (), sandbox_id);
         }
 
         public static void clear_window_cache (Meta.Window window) {
