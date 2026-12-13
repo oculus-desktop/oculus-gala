@@ -95,6 +95,8 @@ namespace Gala {
         private LockScreenManager lock_screen_manager;
 
         private Gee.LinkedList<ModalProxy> modal_stack = new Gee.LinkedList<ModalProxy> ();
+        // The last window a modal let have the keyboard, such as the lock screen's password prompt
+        private Meta.Window? modal_focus_window = null;
 
         private Gee.HashSet<Meta.WindowActor> minimizing = new Gee.HashSet<Meta.WindowActor> ();
         private Gee.HashSet<Meta.WindowActor> mapping = new Gee.HashSet<Meta.WindowActor> ();
@@ -620,6 +622,8 @@ namespace Gala {
                 return;
             }
 
+            modal_focus_window = null;
+
             unowned var display = get_display ();
             display.get_compositor ().enable_unredirect ();
             display.focus_default_window (display.get_current_time ());
@@ -642,19 +646,27 @@ namespace Gala {
         private void on_focus_window_changed () {
             unowned var display = get_display ();
 
-            if (!is_modal () || modal_stack.peek_head ().grab != null || display.focus_window == null) {
+            if (!is_modal () || modal_stack.peek_head ().grab != null) {
                 return;
             }
 
-            if (overridden_window_group.has_key (display.focus_window)) {
-                var overridden_group = overridden_window_group[display.focus_window];
-
-                if (modal_stack.peek_head ().is_window_group_allowed (overridden_group)) {
-                    return;
-                }
+            if (display.focus_window != null && is_allowed_in_modal (display.focus_window)) {
+                modal_focus_window = display.focus_window;
+                return;
             }
 
-            display.unset_input_focus (display.get_current_time ());
+            // Give the keyboard back, or a window opening behind the lock screen leaves the password
+            // prompt unable to receive anything
+            if (modal_focus_window != null && is_allowed_in_modal (modal_focus_window)) {
+                modal_focus_window.focus (display.get_current_time ());
+            } else if (display.focus_window != null) {
+                display.unset_input_focus (display.get_current_time ());
+            }
+        }
+
+        private bool is_allowed_in_modal (Meta.Window window) {
+            return overridden_window_group.has_key (window) &&
+                modal_stack.peek_head ().is_window_group_allowed (overridden_window_group[window]);
         }
 
         private void dim_parent_window (Meta.Window window) {
