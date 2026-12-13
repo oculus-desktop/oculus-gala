@@ -17,7 +17,7 @@ public class Gala.DBus {
     ) {
         wm = _wm;
 
-        var remote_access_manager = new RemoteAccessManager (wm.get_display ());
+        var remote_access_manager = new RemoteAccessManager (wm);
 
         Bus.own_name (
             SESSION, "com.oculusdesktop.gala", NONE, null,

@@ -283,6 +283,11 @@ public class Gala.SessionLocker : Clutter.Actor {
         return Bus.get_proxy_sync<LoginSessionManager> (SYSTEM, "org.freedesktop.login1", session_path);
     }
 
+    // Shows the lock screen's password prompt without waiting for input
+    public void wake () {
+        on_user_became_active ();
+    }
+
     public void @lock (bool animate) {
         if (is_locked || !connected_to_buses) {
             return;
@@ -299,7 +304,8 @@ public class Gala.SessionLocker : Clutter.Actor {
     }
 
     public void activate (bool animate, uint animation_time = LONG_ANIMATION_TIME) {
-        if (visible || !connected_to_buses) {
+        // Never cover a lock screen prompt that is showing: nothing would take the cover away again
+        if (visible || in_greeter || !connected_to_buses) {
             return;
         }
 
