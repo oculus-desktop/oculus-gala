@@ -79,6 +79,7 @@ public class Gala.SessionLocker : Clutter.Actor {
     private SessionPresence? session_presence;
 
     private uint animate_id = 0;
+    private bool cursor_hidden = false;
 
     private UnixInputStream? inhibitor;
 
@@ -251,6 +252,8 @@ public class Gala.SessionLocker : Clutter.Actor {
                 modal_proxy = null;
             }
             visible = false;
+            // The greeter is for the pointer too: mutter sends a hidden one no clicks
+            set_cursor_hidden (false);
 
             in_greeter = true;
         // Otherwise, we're in screensaver mode, just deactivate
@@ -315,8 +318,7 @@ public class Gala.SessionLocker : Clutter.Actor {
             activation_time = GLib.get_monotonic_time ();
         }
 
-        unowned var tracker = wm.get_display ().get_compositor ().get_backend ().get_cursor_tracker ();
-        tracker.inhibit_cursor_visibility ();
+        set_cursor_hidden (true);
         visible = true;
         grab_key_focus ();
         modal_proxy = wm.push_modal (this, true);
@@ -356,6 +358,21 @@ public class Gala.SessionLocker : Clutter.Actor {
         });
     }
 
+    /* mutter counts these, so each hiding is undone exactly once */
+    private void set_cursor_hidden (bool hidden) {
+        if (hidden == cursor_hidden) {
+            return;
+        }
+
+        cursor_hidden = hidden;
+        unowned var tracker = wm.get_display ().get_compositor ().get_backend ().get_cursor_tracker ();
+        if (hidden) {
+            tracker.inhibit_cursor_visibility ();
+        } else {
+            tracker.uninhibit_cursor_visibility ();
+        }
+    }
+
     private void cancel_animation () {
         if (animate_id != 0) {
             GLib.Source.remove (animate_id);
@@ -379,8 +396,7 @@ public class Gala.SessionLocker : Clutter.Actor {
             modal_proxy = null;
         }
 
-        unowned var tracker = wm.get_display ().get_compositor ().get_backend ().get_cursor_tracker ();
-        tracker.uninhibit_cursor_visibility ();
+        set_cursor_hidden (false);
         visible = false;
 
         activation_time = 0;
