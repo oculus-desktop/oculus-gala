@@ -97,6 +97,7 @@ namespace Gala {
         private Gee.LinkedList<ModalProxy> modal_stack = new Gee.LinkedList<ModalProxy> ();
         // The last window a modal let have the keyboard, such as the lock screen's password prompt
         private Meta.Window? modal_focus_window = null;
+        private uint focus_window_changed_id = 0;
 
         private Gee.HashSet<Meta.WindowActor> minimizing = new Gee.HashSet<Meta.WindowActor> ();
         private Gee.HashSet<Meta.WindowActor> mapping = new Gee.HashSet<Meta.WindowActor> ();
@@ -146,7 +147,7 @@ namespace Gala {
             });
 #endif
 
-            display.notify["focus-window"].connect (on_focus_window_changed);
+            display.notify["focus-window"].connect (queue_focus_window_changed);
 
 #if WITH_SYSTEMD
             display.init_xserver.connect ((task) => {
@@ -709,6 +710,24 @@ namespace Gala {
          */
         public bool modal_proxy_valid (ModalProxy proxy) {
             return (proxy in modal_stack);
+        }
+
+        /**
+         * Mutter can report a new focus window while it is still handling the X11 event that
+         * moved the focus. Changing the focus from there only updates Mutter's own record and
+         * leaves the X input focus where it is, so the window (a Wine or Proton game) gets no
+         * more keyboard input. Wait until Mutter is done.
+         */
+        private void queue_focus_window_changed () {
+            if (focus_window_changed_id != 0) {
+                return;
+            }
+
+            focus_window_changed_id = Idle.add_full (Priority.HIGH, () => {
+                focus_window_changed_id = 0;
+                on_focus_window_changed ();
+                return Source.REMOVE;
+            });
         }
 
         private void on_focus_window_changed () {
