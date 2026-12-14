@@ -36,6 +36,7 @@ gala_bin_base_sources = files(
     'Misc/InputMethod.vala',
     'Misc/KeyboardManager.vala',
     'Misc/LockScreenManager.vala',
+    'Misc/UsageReporter.vala',
     'Misc/NotificationsManager.vala',
     'Misc/NotificationStack.vala',
     'Misc/PluginManager.vala',
