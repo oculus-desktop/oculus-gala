@@ -22,7 +22,7 @@ public abstract class Gala.PositionedWindow : Object {
         monitor_manager.monitors_changed_internal.connect (position_window);
     }
 
-    protected void position_window () {
+    protected virtual void position_window () {
         var window_rect = window.get_frame_rect ();
 
         int x = 0, y = 0;

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="oculus_desktop_shell_v1">
+  <copyright>
+    SPDX-License-Identifier: GPL-3.0-or-later
+    SPDX-FileCopyrightText: 2026 Oculus Desktop
+  </copyright>
+
+  <interface name="oculus_desktop_shell_v1" version="1">
+    <description summary="surfaces drawn on the desktop">
+      Lets a shell client draw on the desktop itself: above the wallpaper and below every window.
+      Downstream only.
+    </description>
+
+    <request name="destroy" type="destructor"/>
+
+    <request name="make_desktop">
+      <description summary="put a toplevel on the desktop of a monitor">
+        Keep the surface below all windows and on all workspaces, covering the monitor. The compositor
+        positions and sizes it. The surface must already be a mapped toplevel.
+      </description>
+
+      <arg name="surface" type="object" interface="wl_surface"/>
+      <arg name="connector" type="string" summary="connector name of the monitor, or empty for the primary one"/>
+    </request>
+
+    <request name="set_launcher_key">
+      <description summary="let the launcher key show the desktop">
+        While enabled, and while a surface is on the primary desktop, the keys that open the applications
+        menu show the desktop instead: the windows of the workspace are minimized, and pressing the key
+        again brings them back.
+      </description>
+
+      <arg name="enabled" type="uint" summary="1 to enable, 0 to disable"/>
+    </request>
+  </interface>
+</protocol>

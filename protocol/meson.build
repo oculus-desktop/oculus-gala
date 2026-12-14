@@ -57,3 +57,28 @@ xdg_decoration_dep = declare_dependency(
     include_directories: include_directories('.'),
     sources: xdg_decoration_sources
 )
+
+# Oculus Desktop: oculus-desktop-shell-v1 (windows drawn on the desktop). Downstream only.
+protocol_file = files('oculus-desktop-shell-v1.xml')
+oculus_desktop_shell_sources = []
+oculus_desktop_shell_sources += custom_target(
+    'oculus-desktop-shell-v1-server-protocol.h',
+    command: [ prog_scanner, 'server-header', '@INPUT@', '@OUTPUT@' ],
+    input: protocol_file,
+    output: 'oculus-desktop-shell-v1-server-protocol.h',
+)
+oculus_desktop_shell_sources += custom_target(
+    'oculus-desktop-shell-v1-protocol.c',
+    command: [ prog_scanner, output_type, '@INPUT@', '@OUTPUT@' ],
+    input: protocol_file,
+    output: 'oculus-desktop-shell-v1-protocol.c',
+)
+
+oculus_desktop_shell_dep = declare_dependency(
+    dependencies: [
+        vala.find_library('oculus-desktop-shell', dirs: meson.current_source_dir()),
+        dependency('wayland-server'),
+    ],
+    include_directories: include_directories('.'),
+    sources: oculus_desktop_shell_sources
+)

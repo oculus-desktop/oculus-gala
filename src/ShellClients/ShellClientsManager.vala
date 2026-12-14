@@ -20,6 +20,12 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         return instance;
     }
 
+    /** Emitted when a window was put on or removed from a desktop. */
+    public signal void desktop_windows_changed ();
+
+    /** Whether the applications menu keys show the desktop instead. Set by the desktop client. */
+    public bool launcher_key_shows_desktop { get; set; default = false; }
+
     public WindowManagerGala wm { get; construct; }
     public InputMethod im { get; construct; }
 
@@ -31,6 +37,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     private GLib.HashTable<Meta.Window, PanelWindow> panel_windows = new GLib.HashTable<Meta.Window, PanelWindow> (null, null);
     private GLib.HashTable<Meta.Window, ExtendedBehaviorWindow> positioned_windows = new GLib.HashTable<Meta.Window, ExtendedBehaviorWindow> (null, null);
     private GLib.HashTable<Meta.Window, MonitorLabelWindow> monitor_label_windows = new GLib.HashTable<Meta.Window, MonitorLabelWindow> (null, null);
+    private GLib.HashTable<Meta.Window, DesktopWindow> desktop_windows = new GLib.HashTable<Meta.Window, DesktopWindow> (null, null);
     private IBusCandidateWindow? ibus_candidate_window = null;
     private ManagedClient? lock_client = null;
     private OSKWindow? osk_window = null;
@@ -206,6 +213,49 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
 
         // connect_after so we make sure that any queued move is unqueued
         window.unmanaging.connect_after ((_window) => monitor_label_windows.remove (_window));
+    }
+
+    /**
+     * Puts the window on the desktop of a monitor: below every window, on all workspaces. Mutter already keeps
+     * desktop windows out of the window switcher and the Dock, so it isn't treated as a shell window.
+     */
+    public void make_desktop (Meta.Window window, string connector) requires (!is_itself_shell_window (window)) {
+        if (window in desktop_windows) {
+            return;
+        }
+
+        ManagedClient.make_desktop (window);
+
+        desktop_windows[window] = new DesktopWindow (window, connector);
+
+        window.unmanaging.connect_after ((_window) => {
+            desktop_windows.remove (_window);
+            desktop_windows_changed ();
+        });
+
+        desktop_windows_changed ();
+
+        // So that typing works without a click first; mutter doesn't focus desktop windows by itself
+        focus_if_unused (window);
+        window.shown.connect (focus_if_unused);
+    }
+
+    private void focus_if_unused (Meta.Window window) {
+        unowned var display = window.get_display ();
+        unowned var focused = display.focus_window;
+        if (focused == null || is_itself_shell_window (focused)) {
+            window.focus (display.get_current_time ());
+        }
+    }
+
+    public Meta.Window? get_desktop_window (int monitor_index) {
+        foreach (var desktop_window in desktop_windows.get_values ()) {
+            if (desktop_window.monitor_index == monitor_index) {
+                return desktop_window.window;
+            }
+        }
+
+        return null;
     }
 
     public void make_ibus_candidate_window (Meta.Window window) requires (ibus_candidate_window == null) {

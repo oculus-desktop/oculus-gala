@@ -41,6 +41,7 @@ public class Gala.MonitorClone : Widget {
         bind_property ("monitor-scale", window_container, "monitor-scale");
 
         add_child (background);
+        add_child (new DesktopClone (monitor));
         add_child (window_container);
 
         var drop = new DragDropAction (DragDropActionType.DESTINATION, "multitaskingview-window");

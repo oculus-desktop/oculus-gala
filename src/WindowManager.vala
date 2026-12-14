@@ -397,6 +397,11 @@ namespace Gala {
         public void launch_action (string action_key) {
             try {
                 var action = behavior_settings.get_string (action_key);
+                // Oculus Desktop: with apps on the desktop, the applications menu keys show the desktop
+                if (action == OPEN_APPLICATIONS_MENU && toggle_show_desktop ()) {
+                    return;
+                }
+
                 if (action != null) {
                     Process.spawn_command_line_async (action);
                 }
@@ -420,6 +425,69 @@ namespace Gala {
             }
 
             return Clutter.EVENT_STOP;
+        }
+
+        private Gee.List<unowned Meta.Window> desktop_hidden_windows = new Gee.ArrayList<unowned Meta.Window> ();
+
+        /**
+         * Minimizes the windows of the active workspace to reveal the desktop, or brings back the ones it
+         * minimized if none are showing. Returns false if nothing is drawn on the desktop for this.
+         */
+        private bool toggle_show_desktop () {
+            unowned var display = get_display ();
+            unowned var shell_clients = ShellClientsManager.get_instance ();
+            var desktop = shell_clients.get_desktop_window (display.get_primary_monitor ());
+            if (desktop == null || !shell_clients.launcher_key_shows_desktop) {
+                return false;
+            }
+
+            if (layout_manager.multitasking_view.opened) {
+                layout_manager.multitasking_view.toggle ();
+            }
+
+            unowned var workspace = display.get_workspace_manager ().get_active_workspace ();
+
+            var showing = new SList<Meta.Window> ();
+            foreach (unowned var window in workspace.list_windows ()) {
+                if (!window.minimized && !window.skip_taskbar && !shell_clients.is_shell_window (window)
+                    && (window.window_type == NORMAL || window.window_type == DIALOG || window.window_type == MODAL_DIALOG)) {
+                    showing.prepend (window);
+                }
+            }
+
+            if (showing != null) {
+                desktop_hidden_windows.clear ();
+                // Bottom to top, so restoring them in this order keeps the stacking
+                foreach (unowned var window in display.sort_windows_by_stacking (showing)) {
+                    desktop_hidden_windows.add (window);
+                    window.unmanaging.connect (forget_hidden_window);
+                    window.minimize ();
+                }
+
+                desktop.focus (display.get_current_time ());
+                return true;
+            }
+
+            var restored = false;
+            foreach (unowned var window in desktop_hidden_windows.to_array ()) {
+                if (window.located_on_workspace (workspace)) {
+                    forget_hidden_window (window);
+                    window.unminimize ();
+                    window.activate (display.get_current_time ());
+                    restored = true;
+                }
+            }
+
+            if (!restored) {
+                desktop.focus (display.get_current_time ());
+            }
+
+            return true;
+        }
+
+        private void forget_hidden_window (Meta.Window window) {
+            window.unmanaging.disconnect (forget_hidden_window);
+            desktop_hidden_windows.remove (window);
         }
 
         /**

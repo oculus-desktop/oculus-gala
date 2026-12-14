@@ -31,6 +31,8 @@ private class Gala.FramedBackground : BackgroundManager {
         add_effect (new ShadowEffect ("workspace", Utils.get_ui_scaling_factor (display, display.get_primary_monitor ())));
 
         reactive = true;
+
+        add_child (new DesktopClone (monitor_index));
     }
 
     public override void paint (Clutter.PaintContext context) {
