@@ -8,8 +8,15 @@ public class Gala.DesktopWindow : PositionedWindow {
     /** Connector of the monitor, or empty to follow the primary monitor. */
     public string connector { get; construct; }
 
+    /** A layer-shell surface: mutter sizes and places it, and the output is the one the client chose. */
+    public bool layer_shell { get; construct; default = false; }
+
     public int monitor_index {
         get {
+            if (layer_shell) {
+                return window.get_monitor ();
+            }
+
             if (connector == "") {
                 return window.display.get_primary_monitor ();
             }
@@ -19,8 +26,8 @@ public class Gala.DesktopWindow : PositionedWindow {
         }
     }
 
-    public DesktopWindow (Meta.Window window, string connector) {
-        Object (window: window, connector: connector);
+    public DesktopWindow (Meta.Window window, string connector, bool layer_shell = false) {
+        Object (window: window, connector: connector, layer_shell: layer_shell);
     }
 
     construct {
@@ -28,6 +35,10 @@ public class Gala.DesktopWindow : PositionedWindow {
     }
 
     protected override void position_window () {
+        if (layer_shell) {
+            return;
+        }
+
         var index = monitor_index;
         if (index < 0 || index >= window.display.get_n_monitors ()) {
             // The monitor was unplugged; the client is expected to close this window

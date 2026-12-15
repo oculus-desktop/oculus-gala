@@ -27,6 +27,7 @@ namespace Gala {
             surface_extras_set_hide_mode,
             surface_extras_request_visible_in_multitasking_view,
             surface_extras_set_content_insets,
+            surface_extras_make_desktop,
             surface_extras_add_blur,
             surface_extras_remove_blur,
         };
@@ -123,6 +124,16 @@ namespace Gala {
         }
 
         ShellClientsManager.get_instance ().set_layer_content_insets (window, (int) left, (int) right, (int) top, (int) bottom);
+    }
+
+    private static void surface_extras_make_desktop (Wl.Client client, Wl.Resource resource) {
+        var window = resource.get_user_data<SurfaceExtras> ().get_window ();
+        if (window == null) {
+            warning ("Surface tried to be the desktop but has no window.");
+            return;
+        }
+
+        ShellClientsManager.get_instance ().make_layer_desktop (window);
     }
 
     private static void surface_extras_add_blur (Wl.Client client, Wl.Resource resource, uint32 left, uint32 right, uint32 top, uint32 bottom, uint32 clip_radius) {

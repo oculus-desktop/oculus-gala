@@ -290,13 +290,29 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
      * desktop windows out of the window switcher and the Dock, so it isn't treated as a shell window.
      */
     public void make_desktop (Meta.Window window, string connector) requires (!is_itself_shell_window (window)) {
+        add_desktop_window (window, connector, false);
+    }
+
+    /** Same, for a layer-shell surface: mutter makes it the size of its output, and the client picks the output. */
+    public void make_layer_desktop (Meta.Window window) {
+        uint layer, anchor, exclusive_edge, keyboard_interactivity;
+        int exclusive_zone;
+        if (!get_layer_shell_info (window, out layer, out anchor, out exclusive_zone, out exclusive_edge, out keyboard_interactivity)) {
+            warning ("Tried to make a surface the desktop that is not a layer surface.");
+            return;
+        }
+
+        add_desktop_window (window, "", true);
+    }
+
+    private void add_desktop_window (Meta.Window window, string connector, bool layer_shell) {
         if (window in desktop_windows) {
             return;
         }
 
         ManagedClient.make_desktop (window);
 
-        desktop_windows[window] = new DesktopWindow (window, connector);
+        desktop_windows[window] = new DesktopWindow (window, connector, layer_shell);
 
         window.unmanaging.connect_after ((_window) => {
             desktop_windows.remove (_window);
