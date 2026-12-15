@@ -12,7 +12,7 @@ namespace Gala {
     private extern unowned Bytes? get_window_toplevel_icon_png (Meta.Window window);
 }
 
-[DBus (name="org.pantheon.gala.DesktopIntegration")]
+[DBus (name = "com.oculusdesktop.gala.DesktopIntegration")]
 public class Gala.DesktopIntegration : GLib.Object {
     public struct RunningApplication {
         string app_id;

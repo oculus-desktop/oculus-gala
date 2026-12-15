@@ -5,7 +5,7 @@
  *                         2012-2014 Jacob Parker
  */
 
-[DBus (name="org.pantheon.gala")]
+[DBus (name = "com.oculusdesktop.gala")]
 public class Gala.DBus {
     private static DBus? instance;
     private static WindowManagerGala wm;
@@ -20,11 +20,10 @@ public class Gala.DBus {
         var remote_access_manager = new RemoteAccessManager (wm);
 
         Bus.own_name (
-            SESSION, "com.oculusdesktop.gala", NONE, null,
+            SESSION, "com.oculusdesktop.gala.WindowDragProvider", NONE, null,
             (connection, name) => {
                 try {
-                    connection.register_object ("/com/oculusdesktop/gala", WindowDragProvider.get_instance ());
-                    connection.register_object ("/com/oculusdesktop/gala/RemoteAccess", remote_access_manager);
+                    connection.register_object ("/com/oculusdesktop/gala/WindowDragProvider", WindowDragProvider.get_instance ());
                 } catch (Error e) {
                     warning (e.message);
                 }
@@ -59,15 +58,27 @@ public class Gala.DBus {
         );
 
         Bus.own_name (
-            SESSION, "org.pantheon.gala", NONE, null,
+            SESSION, "com.oculusdesktop.gala", NONE, null,
             (connection, name) => {
                 if (instance == null) {
                     instance = new DBus ();
                 }
 
                 try {
-                    connection.register_object ("/org/pantheon/gala", instance);
-                    connection.register_object ("/org/pantheon/gala/DesktopInterface", new DesktopIntegration (wm, window_overview));
+                    connection.register_object ("/com/oculusdesktop/gala", instance);
+                    connection.register_object ("/com/oculusdesktop/gala/RemoteAccess", remote_access_manager);
+                } catch (Error e) {
+                    warning (e.message);
+                }
+            },
+            on_name_lost
+        );
+
+        Bus.own_name (
+            SESSION, "com.oculusdesktop.gala.DesktopIntegration", NONE, null,
+            (connection, name) => {
+                try {
+                    connection.register_object ("/com/oculusdesktop/gala/DesktopIntegration", new DesktopIntegration (wm, window_overview));
                 } catch (Error e) {
                     warning (e.message);
                 }
