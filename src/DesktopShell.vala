@@ -92,7 +92,7 @@ namespace Gala {
     }
 
     private static void surface_extras_set_hide_mode (Wl.Client client, Wl.Resource resource, uint32 hide_mode) {
-        if (hide_mode > Pantheon.Desktop.HideMode.ALWAYS) {
+        if (hide_mode > PanelHideMode.ALWAYS) {
             resource.post_error (Wl.DisplayError.INVALID_OBJECT, "invalid hide mode %u", hide_mode);
             return;
         }
@@ -103,7 +103,7 @@ namespace Gala {
             return;
         }
 
-        ShellClientsManager.get_instance ().set_layer_hide_mode (window, (Pantheon.Desktop.HideMode) hide_mode);
+        ShellClientsManager.get_instance ().set_layer_hide_mode (window, (PanelHideMode) hide_mode);
     }
 
     private static void surface_extras_request_visible_in_multitasking_view (Wl.Client client, Wl.Resource resource) {

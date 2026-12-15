@@ -10,13 +10,13 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
 
     public Clutter.Actor? actor { get { return (Clutter.Actor) window.get_compositor_private (); } }
     public WindowManager wm { get; construct; }
-    public Pantheon.Desktop.Anchor anchor { get; construct set; }
+    public PanelAnchor anchor { get; construct set; }
 
     /** The window is a layer-shell surface, which gives its own exclusive zone (see LayerShellWindow) as the strut. */
     public bool layer_shell { get; construct; default = false; }
 
-    private Pantheon.Desktop.HideMode _hide_mode;
-    public Pantheon.Desktop.HideMode hide_mode {
+    private PanelHideMode _hide_mode;
+    public PanelHideMode hide_mode {
         get {
             return _hide_mode;
         }
@@ -66,7 +66,7 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     /** Emitted when the display this panel belongs on may have changed. */
     public signal void target_monitor_changed ();
 
-    public PanelWindow (WindowManager wm, Meta.Window window, Pantheon.Desktop.Anchor anchor, bool layer_shell = false) {
+    public PanelWindow (WindowManager wm, Meta.Window window, PanelAnchor anchor, bool layer_shell = false) {
         Object (wm: wm, window: window, anchor: anchor, layer_shell: layer_shell);
     }
 
@@ -275,7 +275,7 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
         }
     }
 
-    private Meta.Side side_from_anchor (Pantheon.Desktop.Anchor anchor) {
+    private Meta.Side side_from_anchor (PanelAnchor anchor) {
         switch (anchor) {
             case BOTTOM:
                 return BOTTOM;

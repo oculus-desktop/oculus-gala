@@ -153,7 +153,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         }
     }
 
-    public void set_anchor (Meta.Window window, Pantheon.Desktop.Anchor anchor, bool layer_shell = false) {
+    public void set_anchor (Meta.Window window, PanelAnchor anchor, bool layer_shell = false) {
         if (window in panel_windows) {
             panel_windows[window].anchor = anchor;
             return;
@@ -192,18 +192,9 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         }
     }
 
-    public void set_hide_mode (Meta.Window window, Pantheon.Desktop.HideMode hide_mode) {
-        if (!(window in panel_windows)) {
-            warning ("Set anchor for window before hide mode.");
-            return;
-        }
-
-        panel_windows[window].hide_mode = hide_mode;
-    }
-
     /**
      * A layer surface that asks for panel behavior (hiding, showing in the multitasking view) is handled by a
-     * PanelWindow, like a panel of the Pantheon shell protocol. Mutter keeps positioning it from its anchors.
+     * PanelWindow. Mutter keeps positioning it from its anchors.
      */
     private bool ensure_layer_panel (Meta.Window window) {
         if (window in panel_windows) {
@@ -223,7 +214,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
             return false;
         }
 
-        Pantheon.Desktop.Anchor side = BOTTOM;
+        PanelAnchor side = BOTTOM;
         if ((anchor & 1) != 0 && (anchor & 2) == 0) {
             side = TOP;
         }
@@ -232,7 +223,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         return true;
     }
 
-    public void set_layer_hide_mode (Meta.Window window, Pantheon.Desktop.HideMode hide_mode) {
+    public void set_layer_hide_mode (Meta.Window window, PanelHideMode hide_mode) {
         if (ensure_layer_panel (window)) {
             panel_windows[window].hide_mode = hide_mode;
         }
@@ -248,15 +239,6 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         if (ensure_layer_panel (window)) {
             panel_windows[window].request_visible_in_multitasking_view ();
         }
-    }
-
-    public void request_visible_in_multitasking_view (Meta.Window window) {
-        if (!(window in panel_windows)) {
-            warning ("Set anchor for window before visible in multitasking view.");
-            return;
-        }
-
-        panel_windows[window].request_visible_in_multitasking_view ();
     }
 
     public void make_centered (Meta.Window window) requires (!is_itself_shell_window (window)) {
