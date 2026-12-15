@@ -38,6 +38,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     private GLib.HashTable<Meta.Window, ExtendedBehaviorWindow> positioned_windows = new GLib.HashTable<Meta.Window, ExtendedBehaviorWindow> (null, null);
     private GLib.HashTable<Meta.Window, MonitorLabelWindow> monitor_label_windows = new GLib.HashTable<Meta.Window, MonitorLabelWindow> (null, null);
     private GLib.HashTable<Meta.Window, DesktopWindow> desktop_windows = new GLib.HashTable<Meta.Window, DesktopWindow> (null, null);
+    private LayerShellApproval layer_shell_approval = new LayerShellApproval ();
     private GLib.HashTable<Meta.Window, LayerShellWindow> layer_shell_windows = new GLib.HashTable<Meta.Window, LayerShellWindow> (null, null);
     private IBusCandidateWindow? ibus_candidate_window = null;
     private ManagedClient? lock_client = null;
@@ -64,6 +65,8 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         if (!get_layer_shell_info (window, out layer, out anchor, out exclusive_zone, out exclusive_edge, out keyboard_interactivity)) {
             return;
         }
+
+        layer_shell_approval.watch (window);
 
         var layer_window = new LayerShellWindow (wm, window);
         layer_shell_windows[window] = layer_window;

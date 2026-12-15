@@ -22,6 +22,11 @@ gboolean meta_window_get_layer_shell_info (MetaWindow *window,
                                            guint      *exclusive_edge,
                                            guint      *keyboard_interactivity);
 
+/* Sandboxed apps (wp-security-context-v1) have to be allowed to use layer-shell */
+const char *meta_window_get_sandbox_app_id (MetaWindow *window);
+void meta_window_resolve_layer_shell_approval (MetaWindow *window,
+                                               gboolean    allow);
+
 /* Takes a plain GObject so the Vala side does not need the Meta.WaylandSurface type */
 static inline MetaWindow *
 oculus_wayland_surface_get_window (GObject *surface)
