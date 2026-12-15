@@ -38,6 +38,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     private GLib.HashTable<Meta.Window, ExtendedBehaviorWindow> positioned_windows = new GLib.HashTable<Meta.Window, ExtendedBehaviorWindow> (null, null);
     private GLib.HashTable<Meta.Window, MonitorLabelWindow> monitor_label_windows = new GLib.HashTable<Meta.Window, MonitorLabelWindow> (null, null);
     private GLib.HashTable<Meta.Window, DesktopWindow> desktop_windows = new GLib.HashTable<Meta.Window, DesktopWindow> (null, null);
+    private GLib.HashTable<Meta.Window, LayerShellWindow> layer_shell_windows = new GLib.HashTable<Meta.Window, LayerShellWindow> (null, null);
     private IBusCandidateWindow? ibus_candidate_window = null;
     private ManagedClient? lock_client = null;
     private OSKWindow? osk_window = null;
@@ -49,9 +50,29 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     construct {
         notifications_client = new NotificationsClient (wm.get_display ());
 
+        wm.get_display ().window_created.connect (on_window_created);
+
         start_clients.begin ();
 
         Timeout.add_seconds_once (5, on_failsafe_timeout);
+    }
+
+    /** Windows of wlr-layer-shell clients are made by mutter; this finds them. */
+    private void on_window_created (Meta.Window window) {
+        uint layer, anchor, exclusive_edge, keyboard_interactivity;
+        int exclusive_zone;
+        if (!get_layer_shell_info (window, out layer, out anchor, out exclusive_zone, out exclusive_edge, out keyboard_interactivity)) {
+            return;
+        }
+
+        var layer_window = new LayerShellWindow (wm, window);
+        layer_shell_windows[window] = layer_window;
+
+        // connect_after so the strut is given back after everything else is done with the window
+        window.unmanaging.connect_after ((_window) => {
+            layer_window.release ();
+            layer_shell_windows.remove (_window);
+        });
     }
 
     private async void start_clients () {
@@ -321,6 +342,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         return (
             (window in positioned_windows && positioned_windows[window].modal) ||
             (window in panel_windows) ||
+            (window in layer_shell_windows) ||
             (window in monitor_label_windows) ||
             NotificationStack.is_notification (window) ||
             window == ibus_candidate_window?.window ||

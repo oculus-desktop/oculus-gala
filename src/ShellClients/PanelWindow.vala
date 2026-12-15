@@ -213,13 +213,30 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     }
 
     private void update_struts () {
+        apply_struts (wm.get_display ());
+    }
+
+    /** Sets the strut reserved by a window on every workspace, or removes it if null. Also used for layer surfaces. */
+    public static void set_window_strut (Meta.Display display, Meta.Window window, Meta.Strut? strut) {
+        if (strut == null) {
+            if (!window_struts.remove (window)) {
+                return;
+            }
+        } else {
+            window_struts[window] = strut;
+        }
+
+        apply_struts (display);
+    }
+
+    private static void apply_struts (Meta.Display display) {
         var list = new SList<Meta.Strut?> ();
 
         foreach (var window_strut in window_struts.get_values ()) {
             list.append (window_strut);
         }
 
-        foreach (var workspace in wm.get_display ().get_workspace_manager ().get_workspaces ()) {
+        foreach (var workspace in display.get_workspace_manager ().get_workspaces ()) {
             workspace.set_builtin_struts (list);
         }
     }

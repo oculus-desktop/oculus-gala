@@ -66,6 +66,7 @@ gala_bin_base_sources = files(
     'ShellClients/ExtendedBehaviorWindow.vala',
     'ShellClients/HideTracker.vala',
     'ShellClients/DesktopWindow.vala',
+    'ShellClients/LayerShellWindow.vala',
     'ShellClients/IBusCandidateWindow.vala',
     'ShellClients/ManagedClient.vala',
     'ShellClients/MonitorLabelWindow.vala',
