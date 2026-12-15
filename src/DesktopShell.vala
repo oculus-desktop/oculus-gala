@@ -6,6 +6,7 @@
 
 namespace Gala {
     private static Oculus.DesktopShell.ShellInterface desktop_shell_interface;
+    private static Oculus.DesktopShell.SurfaceExtrasInterface surface_extras_interface;
     private static Wl.Global desktop_shell_global;
 
     public void init_desktop_shell (Meta.Context context) {
@@ -18,9 +19,16 @@ namespace Gala {
             desktop_shell_destroy,
             desktop_shell_make_desktop,
             desktop_shell_set_launcher_key,
+            desktop_shell_get_surface_extras,
         };
 
-        desktop_shell_global = Wl.Global.create (wl_disp, ref Oculus.DesktopShell.ShellInterface.iface, 1, (client, version, id) => {
+        surface_extras_interface = {
+            desktop_shell_destroy,
+            surface_extras_set_hide_mode,
+            surface_extras_request_visible_in_multitasking_view,
+        };
+
+        desktop_shell_global = Wl.Global.create (wl_disp, ref Oculus.DesktopShell.ShellInterface.iface, 2, (client, version, id) => {
             unowned var resource = client.create_resource (ref Oculus.DesktopShell.ShellInterface.iface, (int) version, id);
             resource.set_implementation (&desktop_shell_interface, null, (res) => {});
         });
@@ -45,5 +53,62 @@ namespace Gala {
 
     private static void desktop_shell_set_launcher_key (Wl.Client client, Wl.Resource resource, uint32 enabled) {
         ShellClientsManager.get_instance ().launcher_key_shows_desktop = enabled == 1;
+    }
+
+    /** Holds the surface of an oculus_surface_extras_v1 object, which the client may outlive. */
+    private class SurfaceExtras : GLib.Object {
+        private GLib.WeakRef wayland_surface;
+
+        public SurfaceExtras (GLib.Object wayland_surface) {
+            this.wayland_surface = GLib.WeakRef (wayland_surface);
+        }
+
+        public Meta.Window? get_window () {
+            var surface = wayland_surface.get ();
+            if (surface == null) {
+                return null;
+            }
+
+            Meta.Window? window = null;
+            surface.get ("window", out window, null);
+            return window;
+        }
+    }
+
+    private static void surface_extras_destroyed (Wl.Resource resource) {
+        resource.get_user_data<GLib.Object> ().unref ();
+    }
+
+    private static void desktop_shell_get_surface_extras (Wl.Client client, Wl.Resource resource, uint32 id, Wl.Resource surface_resource) {
+        unowned GLib.Object? wayland_surface = surface_resource.get_user_data<GLib.Object> ();
+
+        var extras = new SurfaceExtras (wayland_surface);
+        unowned var extras_resource = client.create_resource (ref Oculus.DesktopShell.SurfaceExtrasInterface.iface, resource.get_version (), id);
+        extras_resource.set_implementation (&surface_extras_interface, extras.ref (), surface_extras_destroyed);
+    }
+
+    private static void surface_extras_set_hide_mode (Wl.Client client, Wl.Resource resource, uint32 hide_mode) {
+        if (hide_mode > Pantheon.Desktop.HideMode.ALWAYS) {
+            resource.post_error (Wl.DisplayError.INVALID_OBJECT, "invalid hide mode %u", hide_mode);
+            return;
+        }
+
+        var window = resource.get_user_data<SurfaceExtras> ().get_window ();
+        if (window == null) {
+            warning ("Surface tried to set a hide mode but has no window.");
+            return;
+        }
+
+        ShellClientsManager.get_instance ().set_layer_hide_mode (window, (Pantheon.Desktop.HideMode) hide_mode);
+    }
+
+    private static void surface_extras_request_visible_in_multitasking_view (Wl.Client client, Wl.Resource resource) {
+        var window = resource.get_user_data<SurfaceExtras> ().get_window ();
+        if (window == null) {
+            warning ("Surface tried to be visible in the multitasking view but has no window.");
+            return;
+        }
+
+        ShellClientsManager.get_instance ().request_layer_visible_in_multitasking_view (window);
     }
 }

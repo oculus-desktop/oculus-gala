@@ -198,6 +198,49 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         panel_windows[window].hide_mode = hide_mode;
     }
 
+    /**
+     * A layer surface that asks for panel behavior (hiding, showing in the multitasking view) is handled by a
+     * PanelWindow, like a panel of the Pantheon shell protocol. Mutter keeps positioning it from its anchors.
+     */
+    private bool ensure_layer_panel (Meta.Window window) {
+        if (window in panel_windows) {
+            return true;
+        }
+
+        uint layer, anchor, exclusive_edge, keyboard_interactivity;
+        int exclusive_zone;
+        if (!get_layer_shell_info (window, out layer, out anchor, out exclusive_zone, out exclusive_edge, out keyboard_interactivity)) {
+            warning ("Panel behavior was requested for a surface that is not a layer surface.");
+            return false;
+        }
+
+        // Top and bottom of the screen, as in the Pantheon panels. Below the windows there is nothing to hide from.
+        if (layer < 2) {
+            warning ("Panel behavior was requested for a layer surface below the windows.");
+            return false;
+        }
+
+        Pantheon.Desktop.Anchor side = BOTTOM;
+        if ((anchor & 1) != 0 && (anchor & 2) == 0) {
+            side = TOP;
+        }
+
+        set_anchor (window, side);
+        return true;
+    }
+
+    public void set_layer_hide_mode (Meta.Window window, Pantheon.Desktop.HideMode hide_mode) {
+        if (ensure_layer_panel (window)) {
+            panel_windows[window].hide_mode = hide_mode;
+        }
+    }
+
+    public void request_layer_visible_in_multitasking_view (Meta.Window window) {
+        if (ensure_layer_panel (window)) {
+            panel_windows[window].request_visible_in_multitasking_view ();
+        }
+    }
+
     public void request_visible_in_multitasking_view (Meta.Window window) {
         if (!(window in panel_windows)) {
             warning ("Set anchor for window before visible in multitasking view.");
