@@ -41,9 +41,22 @@ public class Gala.BlurManager : Object {
     construct {
         // Oculus: no background blur while Game Mode is active (restored afterwards)
         GameMode.get_default ().notify["active"].connect (sync_game_mode);
+        update_native_blur ();
+    }
+
+    /**
+     * Blur that clients ask for with ext-background-effect-v1 is drawn by mutter. Give it the look of our own
+     * blur (the dock, panels and notifications ask for that with the Pantheon shell protocol), and turn it off in
+     * Game Mode like ours.
+     */
+    private void update_native_blur () {
+        var radius = GameMode.get_default ().active ? 0.0f : (float) BLUR_RADIUS;
+        wm.get_display ().get_compositor ().set_background_blur_params (radius, 1.0f, 0.0f);
     }
 
     private void sync_game_mode () {
+        update_native_blur ();
+
         var visible = !GameMode.get_default ().active;
         blurred_windows.foreach ((window, data) => {
             data.actor.visible = visible;
