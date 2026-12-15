@@ -70,6 +70,7 @@ namespace Gala {
 
         public WindowTracker? window_tracker { get; private set; }
         private UsageReporter? usage_reporter;
+        private ActivityReporter? activity_reporter;
 
         private WindowMover window_mover;
 
@@ -191,6 +192,7 @@ namespace Gala {
 
             if (!SessionSettings.is_greeter ()) {
                 usage_reporter = new UsageReporter (display, window_tracker);
+                activity_reporter = new ActivityReporter (window_tracker);
             }
             WindowAttentionTracker.init (display);
             window_mover = new WindowMover (display, WindowListener.get_default ());
