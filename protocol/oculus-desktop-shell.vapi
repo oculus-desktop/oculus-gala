@@ -21,6 +21,7 @@ namespace Oculus.DesktopShell {
         public Destroy destroy;
         public SetHideMode set_hide_mode;
         public RequestVisibleInMultitaskingView request_visible_in_multitasking_view;
+        public SetContentInsets set_content_insets;
         public AddBlur add_blur;
         public RemoveBlur remove_blur;
     }
@@ -37,6 +38,8 @@ namespace Oculus.DesktopShell {
     public delegate void SetHideMode (Wl.Client client, Wl.Resource resource, uint32 hide_mode);
     [CCode (has_target = false, has_typedef = false)]
     public delegate void RequestVisibleInMultitaskingView (Wl.Client client, Wl.Resource resource);
+    [CCode (has_target = false, has_typedef = false)]
+    public delegate void SetContentInsets (Wl.Client client, Wl.Resource resource, uint32 left, uint32 right, uint32 top, uint32 bottom);
     [CCode (has_target = false, has_typedef = false)]
     public delegate void AddBlur (Wl.Client client, Wl.Resource resource, uint32 left, uint32 right, uint32 top, uint32 bottom, uint32 clip_radius);
     [CCode (has_target = false, has_typedef = false)]

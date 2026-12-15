@@ -235,6 +235,12 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         }
     }
 
+    public void set_layer_content_insets (Meta.Window window, int left, int right, int top, int bottom) {
+        if (ensure_layer_panel (window)) {
+            panel_windows[window].set_content_insets (left, right, top, bottom);
+        }
+    }
+
     public void request_layer_visible_in_multitasking_view (Meta.Window window) {
         if (ensure_layer_panel (window)) {
             panel_windows[window].request_visible_in_multitasking_view ();

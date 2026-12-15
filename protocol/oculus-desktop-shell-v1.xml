@@ -72,6 +72,18 @@
       </description>
     </request>
 
+    <request name="set_content_insets">
+      <description summary="the part of the surface that is the panel">
+        A panel often has transparent room around what is visible (for shadows or for icons that bounce). These
+        are the distances from the edges of the surface to the panel proper. The shell uses the rest to decide when
+        windows overlap the panel, and how far the panel has to slide to hide.
+      </description>
+      <arg name="left" type="uint"/>
+      <arg name="right" type="uint"/>
+      <arg name="top" type="uint"/>
+      <arg name="bottom" type="uint"/>
+    </request>
+
     <request name="add_blur">
       <description summary="blur behind the surface">
         Tell the shell to blur what is behind the surface, inset by the given distances from its edges and with

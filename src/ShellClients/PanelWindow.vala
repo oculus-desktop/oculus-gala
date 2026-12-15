@@ -31,6 +31,27 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
         }
     }
 
+    private Mtk.Rectangle content_insets;
+
+    /**
+     * Layer-shell panels can have transparent room around what is visible. These tell how much, so the shell
+     * works with the visible panel (when windows overlap it, how far it slides).
+     */
+    public void set_content_insets (int left, int right, int top, int bottom) {
+        content_insets = { left, top, right, bottom }; // x = left, y = top, width = right, height = bottom
+        update_target ();
+    }
+
+    /** The frame of the window without the transparent room around the panel */
+    private Mtk.Rectangle get_panel_rect () {
+        var rect = window.get_frame_rect ();
+        rect.x += content_insets.x;
+        rect.y += content_insets.y;
+        rect.width -= content_insets.x + content_insets.width;
+        rect.height -= content_insets.y + content_insets.height;
+        return rect;
+    }
+
     public bool visible_in_multitasking_view { get; private set; default = false; }
 
     private GestureController user_gesture_controller;
@@ -127,7 +148,7 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     }
 
     public double get_distance (GestureAction action) {
-        return window.get_frame_rect ().height;
+        return get_panel_rect ().height + content_insets.height;
     }
 
     public override void propagate (GestureTarget.UpdateType update_type, GestureAction action, double progress) {
@@ -170,7 +191,7 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
                 continue;
             }
 
-            if (!this.window.get_frame_rect ().overlap (window.get_frame_rect ())) {
+            if (!get_panel_rect ().overlap (window.get_frame_rect ())) {
                 continue;
             }
 
@@ -270,6 +291,15 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
         }
     }
 
+    protected override void position_window () {
+        // Mutter places layer-shell windows from their anchors, the client picks the output
+        if (layer_shell) {
+            return;
+        }
+
+        base.position_window ();
+    }
+
     private void on_target_monitor_changed () {
         position_window ();
         target_monitor_changed ();
@@ -315,8 +345,8 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     }
 
     private void update_target () {
-        var rect = window.get_frame_rect ();
-        var to_value = anchor == TOP ? -rect.height : rect.height;
+        var rect = get_panel_rect ();
+        var to_value = anchor == TOP ? -(rect.height + content_insets.y) : rect.height + content_insets.height;
         hide_target = new PropertyTarget (CUSTOM, actor, "translation-y", typeof (float), 0f, (float) to_value);
 
         workspace_hide_tracker.recalculate_all_workspaces ();
