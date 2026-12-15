@@ -10,7 +10,19 @@
  * org.gnome.Mutter.DisplayConfig for the variable twin of a monitor's current mode (same size).
  * Monitors without a variable mode are left alone.
  */
+namespace Gala {
+    [CCode (cname = "meta_window_get_content_type", cheader_filename = "oculus-mutter-compat.h")]
+    private extern uint get_window_content_type (Meta.Window window);
+
+    private static void on_content_type_changed (Meta.Window window, void* user_data) {
+        ((VrrManager) user_data).content_type_changed ();
+    }
+}
+
 public class Gala.VrrManager : Object {
+    private const uint CONTENT_TYPE_PHOTO = 1;
+    private const uint CONTENT_TYPE_VIDEO = 2;
+
     private const string BUS_NAME = "org.gnome.Mutter.DisplayConfig";
     private const string OBJECT_PATH = "/org/gnome/Mutter/DisplayConfig";
     private const uint DEBOUNCE_MS = 750; // a modeset blanks the screen: do not react to every flicker
@@ -75,10 +87,16 @@ public class Gala.VrrManager : Object {
 
         window.notify["fullscreen"].connect (queue_evaluate);
         window.notify["monitor"].connect (queue_evaluate);
+        Signal.connect (window, "content-type-changed", (Callback) on_content_type_changed, this);
         window.unmanaged.connect (() => {
+            SignalHandler.disconnect_by_data (window, (void*) this);
             watched.remove (window);
             queue_evaluate ();
         });
+    }
+
+    public void content_type_changed () {
+        queue_evaluate ();
     }
 
     private void queue_evaluate () {
@@ -98,6 +116,13 @@ public class Gala.VrrManager : Object {
         var monitors = new Gee.HashSet<int> ();
         foreach (var window in watched) {
             if (window.is_fullscreen () && !window.minimized) {
+                // A photo or a video that fills the screen gains nothing from a variable refresh rate. Without a
+                // hint, or with the hint of a game, the window is treated as before.
+                var content_type = get_window_content_type (window);
+                if (content_type == CONTENT_TYPE_PHOTO || content_type == CONTENT_TYPE_VIDEO) {
+                    continue;
+                }
+
                 monitors.add (window.get_monitor ());
             }
         }

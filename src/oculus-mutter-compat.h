@@ -11,6 +11,9 @@
 
 void meta_window_set_server_frame_inset (MetaWindow *window, int left, int right, int top, int bottom);
 
+/* wp-content-type-v1 hint: 0 none, 1 photo, 2 video, 3 game */
+guint meta_window_get_content_type (MetaWindow *window);
+
 /* wlr-layer-shell state of a window; FALSE for windows that are not layer surfaces */
 gboolean meta_window_get_layer_shell_info (MetaWindow *window,
                                            guint      *layer,
