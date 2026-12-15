@@ -5,6 +5,7 @@ gala_bin_base_sources = files(
     'LayoutManager.vala',
     'PantheonShell.vala',
     'DesktopShell.vala',
+    'IdleNotify.vala',
     'ServerDecorations.vala',
     'SuperScrollAction.vala',
     'WindowListModel.vala',

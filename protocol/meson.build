@@ -31,9 +31,9 @@ pantheon_desktop_shell_dep = declare_dependency(
     sources: pantheon_desktop_shell_sources
 )
 
-# Oculus Desktop: xdg-decoration-unstable-v1 (server-side decorations). Downstream only.
+# Oculus Desktop: xdg-decoration-unstable-v1 (server-side decorations) and ext-idle-notify-v1, both served by Gala.
 xdg_decoration_sources = []
-foreach base : ['xdg-shell', 'xdg-decoration-unstable-v1']
+foreach base : ['xdg-shell', 'xdg-decoration-unstable-v1', 'ext-idle-notify-v1']
     protocol_file = files(base + '.xml')
     xdg_decoration_sources += custom_target(
         base + '-server-protocol.h',
@@ -52,6 +52,7 @@ endforeach
 xdg_decoration_dep = declare_dependency(
     dependencies: [
         vala.find_library('xdg-decoration', dirs: meson.current_source_dir()),
+        vala.find_library('ext-idle-notify', dirs: meson.current_source_dir()),
         dependency('wayland-server'),
     ],
     include_directories: include_directories('.'),
