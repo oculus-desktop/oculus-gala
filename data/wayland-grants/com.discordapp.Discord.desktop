@@ -1,0 +1,6 @@
+# Oculus Desktop: globals a sandboxed app is granted. Same key as KWin's X-KDE-Wayland-Interfaces.
+# Mutter reads these files when the app connects. They are not applications: they are kept in
+# their own directory so they never shadow the real desktop file of the app.
+[Desktop Entry]
+# Discord's overlay and call windows use wlr-layer-shell.
+X-KDE-Wayland-Interfaces=zwlr_layer_shell_v1;

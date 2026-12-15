@@ -69,3 +69,9 @@ if get_option('systemd')
         install_dir: systemd_userunitdir
     )
 endif
+
+# Globals that sandboxed apps are granted without asking (see the security context patch of mutter)
+install_data(
+    'wayland-grants/com.discordapp.Discord.desktop',
+    install_dir: join_paths(data_dir, 'oculus-desktop', 'wayland-grants')
+)
