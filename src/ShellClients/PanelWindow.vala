@@ -12,6 +12,9 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     public WindowManager wm { get; construct; }
     public Pantheon.Desktop.Anchor anchor { get; construct set; }
 
+    /** The window is a layer-shell surface, which gives its own exclusive zone (see LayerShellWindow) as the strut. */
+    public bool layer_shell { get; construct; default = false; }
+
     private Pantheon.Desktop.HideMode _hide_mode;
     public Pantheon.Desktop.HideMode hide_mode {
         get {
@@ -42,8 +45,8 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     /** Emitted when the display this panel belongs on may have changed. */
     public signal void target_monitor_changed ();
 
-    public PanelWindow (WindowManager wm, Meta.Window window, Pantheon.Desktop.Anchor anchor) {
-        Object (wm: wm, window: window, anchor: anchor);
+    public PanelWindow (WindowManager wm, Meta.Window window, Pantheon.Desktop.Anchor anchor, bool layer_shell = false) {
+        Object (wm: wm, window: window, anchor: anchor, layer_shell: layer_shell);
     }
 
     construct {
@@ -198,7 +201,7 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     }
 
     private void update_strut () {
-        if (hide_mode != NEVER) {
+        if (hide_mode != NEVER || layer_shell) {
             return;
         }
 
@@ -218,6 +221,9 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
 
     /** Sets the strut reserved by a window on every workspace, or removes it if null. Also used for layer surfaces. */
     public static void set_window_strut (Meta.Display display, Meta.Window window, Meta.Strut? strut) {
+        // The static table is created with the class, which may not be in use yet (layer-shell windows come first)
+        typeof (PanelWindow).class_ref ();
+
         if (strut == null) {
             if (!window_struts.remove (window)) {
                 return;

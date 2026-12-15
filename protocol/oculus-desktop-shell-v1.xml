@@ -71,5 +71,22 @@
         Tell the shell that the surface would like to stay visible in the multitasking view.
       </description>
     </request>
+
+    <request name="add_blur">
+      <description summary="blur behind the surface">
+        Tell the shell to blur what is behind the surface, inset by the given distances from its edges and with
+        rounded corners of the given radius. GTK 4.24 keeps the one ext-background-effect-v1 object a surface can
+        have for itself, so toolkit clients use this request instead.
+      </description>
+      <arg name="left" type="uint"/>
+      <arg name="right" type="uint"/>
+      <arg name="top" type="uint"/>
+      <arg name="bottom" type="uint"/>
+      <arg name="clip_radius" type="uint"/>
+    </request>
+
+    <request name="remove_blur">
+      <description summary="remove the blur"/>
+    </request>
   </interface>
 </protocol>

@@ -150,7 +150,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         }
     }
 
-    public void set_anchor (Meta.Window window, Pantheon.Desktop.Anchor anchor) {
+    public void set_anchor (Meta.Window window, Pantheon.Desktop.Anchor anchor, bool layer_shell = false) {
         if (window in panel_windows) {
             panel_windows[window].anchor = anchor;
             return;
@@ -159,7 +159,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         ManagedClient.make_dock (window);
         // TODO: Return if requested by window that's not a trusted client?
 
-        panel_windows[window] = new PanelWindow (wm, window, anchor);
+        panel_windows[window] = new PanelWindow (wm, window, anchor, layer_shell);
 
         if (SessionSettings.is_greeter ()) {
             wm.override_window_group (window, LOCK_SCREEN_SHELL);
@@ -225,7 +225,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
             side = TOP;
         }
 
-        set_anchor (window, side);
+        set_anchor (window, side, true);
         return true;
     }
 

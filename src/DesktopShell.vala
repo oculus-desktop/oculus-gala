@@ -26,6 +26,8 @@ namespace Gala {
             desktop_shell_destroy,
             surface_extras_set_hide_mode,
             surface_extras_request_visible_in_multitasking_view,
+            surface_extras_add_blur,
+            surface_extras_remove_blur,
         };
 
         desktop_shell_global = Wl.Global.create (wl_disp, ref Oculus.DesktopShell.ShellInterface.iface, 2, (client, version, id) => {
@@ -110,5 +112,24 @@ namespace Gala {
         }
 
         ShellClientsManager.get_instance ().request_layer_visible_in_multitasking_view (window);
+    }
+
+    private static void surface_extras_add_blur (Wl.Client client, Wl.Resource resource, uint32 left, uint32 right, uint32 top, uint32 bottom, uint32 clip_radius) {
+        var window = resource.get_user_data<SurfaceExtras> ().get_window ();
+        if (window == null) {
+            warning ("Surface tried to set a blur but has no window.");
+            return;
+        }
+
+        BlurManager.get_instance ().add_blur (window, left, right, top, bottom, clip_radius);
+    }
+
+    private static void surface_extras_remove_blur (Wl.Client client, Wl.Resource resource) {
+        var window = resource.get_user_data<SurfaceExtras> ().get_window ();
+        if (window == null) {
+            return;
+        }
+
+        BlurManager.get_instance ().remove_blur (window);
     }
 }
