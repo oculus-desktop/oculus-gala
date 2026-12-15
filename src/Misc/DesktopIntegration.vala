@@ -4,6 +4,14 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+namespace Gala {
+    [CCode (cname = "meta_window_get_toplevel_icon_name", cheader_filename = "oculus-toplevel-icon-compat.h")]
+    private extern unowned string? get_window_toplevel_icon_name (Meta.Window window);
+
+    [CCode (cname = "meta_window_get_toplevel_icon_png", cheader_filename = "oculus-toplevel-icon-compat.h")]
+    private extern unowned Bytes? get_window_toplevel_icon_png (Meta.Window window);
+}
+
 [DBus (name="org.pantheon.gala.DesktopIntegration")]
 public class Gala.DesktopIntegration : GLib.Object {
     public struct RunningApplication {
@@ -142,6 +150,18 @@ public class Gala.DesktopIntegration : GLib.Object {
 
                 if (sandboxed_app_id != null) {
                     properties.insert ("sandboxed-app-id", new GLib.Variant.string (sandboxed_app_id));
+                }
+
+                // The icon the client gave this window (xdg-toplevel-icon). The Dock uses it for an app it
+                // cannot match to a desktop file.
+                unowned var icon_name = get_window_toplevel_icon_name (window);
+                if (icon_name != null) {
+                    properties.insert ("icon-name", new GLib.Variant.string (icon_name));
+                }
+
+                unowned var icon_png = get_window_toplevel_icon_png (window);
+                if (icon_png != null) {
+                    properties.insert ("icon-png", GLib.Variant.new_from_data<Bytes> (new VariantType ("ay"), icon_png.get_data (), true, icon_png));
                 }
 
                 if (window in time_appeared_on_workspace && time_appeared_on_workspace[window] != null) {
