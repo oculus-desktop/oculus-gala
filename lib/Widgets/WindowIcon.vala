@@ -10,12 +10,25 @@
  * This is recommended way to grab an icon for a window as this method will make
  * sure the icon is updated if it becomes available at a later point.
  */
+namespace Gala {
+    [CCode (cname = "meta_window_get_toplevel_icon_name", cheader_filename = "oculus-toplevel-icon-compat.h")]
+    private extern unowned string? get_toplevel_icon_name (Meta.Window window);
+
+    [CCode (cname = "meta_window_get_toplevel_icon_png", cheader_filename = "oculus-toplevel-icon-compat.h")]
+    private extern unowned Bytes? get_toplevel_icon_png (Meta.Window window);
+
+    private static void on_toplevel_icon_changed (Meta.Window window, void* user_data) {
+        ((WindowIcon) user_data).reload_icon ();
+    }
+}
+
 public class Gala.WindowIcon : Clutter.Actor {
     public Meta.Window window { get; construct; }
     public int icon_size { get; construct; }
     public int scale { get; construct; }
 
     private Icon icon;
+    private Icon? badge = null;
 
     /**
      * Creates a new WindowIcon
@@ -42,11 +55,48 @@ public class Gala.WindowIcon : Clutter.Actor {
          */
         window.notify["wm-class"].connect (reload_icon);
         window.notify["gtk-application-id"].connect (reload_icon);
+        Signal.connect (window, "toplevel-icon-changed", (Callback) on_toplevel_icon_changed, this);
 
         reload_icon ();
     }
 
-    private void reload_icon () {
-        icon.gicon = Utils.get_icon_for_window (window);
+    ~WindowIcon () {
+        SignalHandler.disconnect_by_data (window, (void*) this);
+    }
+
+    /**
+     * A window that has its own icon (xdg-toplevel-icon) shows it, with the icon of the app in the corner.
+     * Otherwise it shows the icon of the app.
+     */
+    public void reload_icon () {
+        var app_icon = Utils.get_icon_for_window (window);
+
+        var name = get_toplevel_icon_name (window);
+        var png = get_toplevel_icon_png (window);
+
+        if (name != null && Icon.has_themed_icon (name)) {
+            icon.gicon = new ThemedIcon (name);
+        } else if (png != null) {
+            icon.png = png;
+        } else {
+            icon.gicon = app_icon;
+            remove_badge ();
+            return;
+        }
+
+        if (badge == null) {
+            badge = new Icon (icon_size / 2, scale);
+            add_child (badge);
+            badge.set_position (icon.width - badge.width, icon.height - badge.height);
+        }
+
+        badge.gicon = app_icon;
+    }
+
+    private void remove_badge () {
+        if (badge != null) {
+            remove_child (badge);
+            badge = null;
+        }
     }
 }

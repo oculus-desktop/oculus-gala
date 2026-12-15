@@ -7,7 +7,7 @@
 
 public class Gala.Icon : Clutter.Actor {
     private class GIconSource : Object, IconSource {
-        private static Gtk.IconTheme icon_theme = new Gtk.IconTheme () {
+        public static Gtk.IconTheme icon_theme = new Gtk.IconTheme () {
             theme_name = "elementary"
         };
 
@@ -38,6 +38,23 @@ public class Gala.Icon : Clutter.Actor {
             }
 
             return new Gdk.Pixbuf.from_stream_at_scale (file.read (), -1, get_texture_size (size, scale), true);
+        }
+    }
+
+    /** An icon from the pixel data (a PNG) that a client gave its window, which is not cached */
+    private class PngIconSource : Object, IconSource {
+        public Bytes png { get; construct; }
+
+        public PngIconSource (Bytes png) {
+            Object (png: png);
+        }
+
+        public string? get_cache_key (int size, float scale) {
+            return null;
+        }
+
+        public Gdk.Pixbuf create_pixbuf (int size, float scale) throws Error {
+            return new Gdk.Pixbuf.from_stream_at_scale (new MemoryInputStream.from_bytes (png), -1, get_texture_size (size, scale), true);
         }
     }
 
@@ -77,6 +94,12 @@ public class Gala.Icon : Clutter.Actor {
 
     public string resource_path { set { source = new ResourceIconSource (value); } }
     public GLib.Icon gicon { set { source = new GIconSource (value); } }
+    public Bytes png { set { source = new PngIconSource (value); } }
+
+    /** Whether the icon theme has an icon of this name */
+    public static bool has_themed_icon (string name) {
+        return GIconSource.icon_theme.has_icon (name);
+    }
 
     private IconSource _source;
     private IconSource source {
