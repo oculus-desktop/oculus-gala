@@ -9,7 +9,7 @@ namespace Oculus.DesktopShell {
         [CCode (cheader_filename = "oculus-desktop-shell-v1-server-protocol.h", cname = "oculus_desktop_shell_v1_interface")]
         public static Wl.Interface iface;
         public Destroy destroy;
-        public MakeDesktop make_desktop;
+        public Removed removed_make_desktop;
         public SetLauncherKey set_launcher_key;
         public GetSurfaceExtras get_surface_extras;
     }
@@ -30,7 +30,7 @@ namespace Oculus.DesktopShell {
     [CCode (has_target = false, has_typedef = false)]
     public delegate void Destroy (Wl.Client client, Wl.Resource resource);
     [CCode (has_target = false, has_typedef = false)]
-    public delegate void MakeDesktop (Wl.Client client, Wl.Resource resource, Wl.Resource surface, string connector);
+    public delegate void Removed (Wl.Client client, Wl.Resource resource);
     [CCode (has_target = false, has_typedef = false)]
     public delegate void SetLauncherKey (Wl.Client client, Wl.Resource resource, uint32 enabled);
     [CCode (has_target = false, has_typedef = false)]

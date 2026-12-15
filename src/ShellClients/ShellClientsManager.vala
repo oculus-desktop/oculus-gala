@@ -271,14 +271,10 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     }
 
     /**
-     * Puts the window on the desktop of a monitor: below every window, on all workspaces. Mutter already keeps
-     * desktop windows out of the window switcher and the Dock, so it isn't treated as a shell window.
+     * Puts a layer-shell surface on the desktop: below every window, on all workspaces. Mutter makes it the size of
+     * its output, and the client picks the output. Mutter already keeps desktop windows out of the window switcher
+     * and the Dock, so it isn't treated as a shell window.
      */
-    public void make_desktop (Meta.Window window, string connector) requires (!is_itself_shell_window (window)) {
-        add_desktop_window (window, connector, false);
-    }
-
-    /** Same, for a layer-shell surface: mutter makes it the size of its output, and the client picks the output. */
     public void make_layer_desktop (Meta.Window window) {
         uint layer, anchor, exclusive_edge, keyboard_interactivity;
         int exclusive_zone;
@@ -287,17 +283,17 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
             return;
         }
 
-        add_desktop_window (window, "", true);
+        add_desktop_window (window);
     }
 
-    private void add_desktop_window (Meta.Window window, string connector, bool layer_shell) {
+    private void add_desktop_window (Meta.Window window) {
         if (window in desktop_windows) {
             return;
         }
 
         ManagedClient.make_desktop (window);
 
-        desktop_windows[window] = new DesktopWindow (window, connector, layer_shell);
+        desktop_windows[window] = new DesktopWindow (window);
 
         window.unmanaging.connect_after ((_window) => {
             desktop_windows.remove (_window);

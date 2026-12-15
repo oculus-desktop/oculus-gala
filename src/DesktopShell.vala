@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Oculus Desktop: oculus-desktop-shell-v1, which lets the launcher draw on the desktop. Downstream only.
+ * Oculus Desktop: oculus-desktop-shell-v1, the shell behavior that wlr-layer-shell does not cover. Downstream only.
  */
 
 namespace Gala {
@@ -17,7 +17,7 @@ namespace Gala {
 
         desktop_shell_interface = {
             desktop_shell_destroy,
-            desktop_shell_make_desktop,
+            desktop_shell_removed_request,
             desktop_shell_set_launcher_key,
             desktop_shell_get_surface_extras,
         };
@@ -42,17 +42,12 @@ namespace Gala {
         resource.destroy ();
     }
 
-    private static void desktop_shell_make_desktop (Wl.Client client, Wl.Resource resource, Wl.Resource surface_resource, string connector) {
-        unowned GLib.Object? wayland_surface = surface_resource.get_user_data<GLib.Object> ();
-
-        Meta.Window? window = null;
-        wayland_surface.get ("window", out window, null);
-        if (window == null) {
-            warning ("make_desktop: the surface has no window yet.");
-            return;
-        }
-
-        ShellClientsManager.get_instance ().make_desktop (window, connector);
+    /** make_desktop was removed. Its slot stays so that the opcodes after it do not change. */
+    private static void desktop_shell_removed_request (Wl.Client client, Wl.Resource resource) {
+        resource.post_error (
+            Wl.DisplayError.INVALID_METHOD,
+            "oculus_desktop_shell_v1: make_desktop was removed, use wlr-layer-shell and oculus_surface_extras_v1.make_desktop"
+        );
     }
 
     private static void desktop_shell_set_launcher_key (Wl.Client client, Wl.Resource resource, uint32 enabled) {
