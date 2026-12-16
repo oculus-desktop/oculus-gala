@@ -191,6 +191,12 @@ namespace Gala {
             return (int) (Math.round ((float)value * scale_factor));
         }
 
+        /** The window's monitor, or the primary one while the window is on none. */
+        public static int get_window_monitor (Meta.Window window) {
+            var monitor = window.get_monitor ();
+            return monitor >= 0 ? monitor : window.display.get_primary_monitor ();
+        }
+
         /**
          * Get the number of toplevel windows on a workspace excluding those that are
          * on all workspaces.

@@ -123,7 +123,7 @@ public class Gala.VrrManager : Object {
                     continue;
                 }
 
-                monitors.add (window.get_monitor ());
+                monitors.add (Utils.get_window_monitor (window));
             }
         }
         return monitors;

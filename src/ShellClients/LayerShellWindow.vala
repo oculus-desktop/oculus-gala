@@ -144,7 +144,7 @@ public class Gala.LayerShellWindow : Object {
         }
 
         var frame = window.get_frame_rect ();
-        var monitor = window.display.get_monitor_geometry (window.get_monitor ());
+        var monitor = window.display.get_monitor_geometry (Utils.get_window_monitor (window));
 
         // The margin counts towards the space that is reserved
         Meta.Strut strut = { };

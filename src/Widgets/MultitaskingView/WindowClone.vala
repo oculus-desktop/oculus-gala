@@ -274,7 +274,7 @@ public class Gala.WindowClone : Widget, RootTarget {
         }
 
         var window_rect = window.get_frame_rect ();
-        var monitor_geometry = window.display.get_monitor_geometry (window.get_monitor ());
+        var monitor_geometry = window.display.get_monitor_geometry (Utils.get_window_monitor (window));
 
         add_target (new PropertyTarget (MULTITASKING_VIEW, this, "x", typeof (float), (float) (window_rect.x - monitor_geometry.x), (float) slot.x));
         add_target (new PropertyTarget (MULTITASKING_VIEW, this, "y", typeof (float), (float) (window_rect.y - monitor_geometry.y), (float) slot.y));
@@ -571,7 +571,7 @@ public class Gala.WindowClone : Widget, RootTarget {
 
         if (destination is FramedBackground) {
             var primary = display.get_primary_monitor ();
-            if (Meta.Prefs.get_workspaces_only_on_primary () && window.get_monitor () != primary) {
+            if (Meta.Prefs.get_workspaces_only_on_primary () && Utils.get_window_monitor (window) != primary) {
                 window.move_to_monitor (primary);
                 did_move = true;
             }
@@ -583,7 +583,7 @@ public class Gala.WindowClone : Widget, RootTarget {
             }
         } else if (destination is MonitorClone) {
             var monitor = ((MonitorClone) destination).monitor;
-            if (window.get_monitor () != monitor) {
+            if (Utils.get_window_monitor (window) != monitor) {
                 window.move_to_monitor (monitor);
                 did_move = true;
             }

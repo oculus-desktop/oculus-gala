@@ -353,7 +353,7 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     }
 
     private void update_clip () {
-        var monitor_geom = window.display.get_monitor_geometry (window.get_monitor ());
+        var monitor_geom = window.display.get_monitor_geometry (Utils.get_window_monitor (window));
         var window_actor = (Meta.WindowActor) window.get_compositor_private ();
 
         var y = window_actor.y + window_actor.translation_y;

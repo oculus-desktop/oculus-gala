@@ -79,6 +79,11 @@ public class Gala.BackgroundManager : Meta.BackgroundGroup, Gala.BackgroundManag
     }
 
     private void update_background_actor (bool animate = true) {
+        // The monitor can go away before whoever owns this background has replaced it
+        if (monitor_index < 0 || monitor_index >= display.get_n_monitors ()) {
+            return;
+        }
+
         if (new_background_actor != null) {
             // Skip displaying existing background queued for load
             new_background_actor.destroy ();

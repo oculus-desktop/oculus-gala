@@ -6,6 +6,7 @@
 
 public class Gala.ShadowEffect : Clutter.Effect {
     private const float INITIAL_OPACITY = 0.25f;
+    private const float MAX_ACTOR_SIZE = 16384;
 
     private class Shadow {
         public int users;
@@ -60,6 +61,7 @@ public class Gala.ShadowEffect : Clutter.Effect {
     private int shadow_size;
     private Cogl.Pipeline? pipeline;
     private string? current_key = null;
+    private bool warned_bad_size = false;
 
     public ShadowEffect (string css_class, float monitor_scale) {
         Object (css_class: css_class, monitor_scale: monitor_scale);
@@ -107,6 +109,17 @@ public class Gala.ShadowEffect : Clutter.Effect {
     }
 
     public override void paint (Clutter.PaintNode node, Clutter.PaintContext context, Clutter.EffectPaintFlags flags) {
+        // A texture for a nonsense size overflows its buffer; written so that NaN fails too
+        if (!(actor.width > 0 && actor.width <= MAX_ACTOR_SIZE && actor.height > 0 && actor.height <= MAX_ACTOR_SIZE)) {
+            if (!warned_bad_size) {
+                warned_bad_size = true;
+                warning ("ShadowEffect: not drawing a shadow for a %gx%g actor", actor.width, actor.height);
+            }
+
+            actor.continue_paint (context);
+            return;
+        }
+
         var bounding_box = get_bounding_box ();
         var width = (int) (bounding_box.x2 - bounding_box.x1);
         var height = (int) (bounding_box.y2 - bounding_box.y1);

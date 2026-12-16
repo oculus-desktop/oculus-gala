@@ -94,7 +94,7 @@ public class Gala.BlurManager : Object {
         var x_shadow_size = frame_rect.x - buffer_rect.x;
         var y_shadow_size = frame_rect.y - buffer_rect.y;
 
-        var monitor_scale = Utils.get_ui_scaling_factor (window.display, window.get_monitor ());
+        var monitor_scale = Utils.get_ui_scaling_factor (window.display, Utils.get_window_monitor (window));
         var inverse_monitor_scale = 1.0f / monitor_scale;
 
         blur_data.actor.set_position (

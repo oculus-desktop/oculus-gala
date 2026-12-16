@@ -6,7 +6,7 @@
 /** A layer surface covering the desktop of one monitor. See oculus-desktop-shell-v1. */
 public class Gala.DesktopWindow : PositionedWindow {
     /** The output the client chose. */
-    public int monitor_index { get { return window.get_monitor (); } }
+    public int monitor_index { get { return Utils.get_window_monitor (window); } }
 
     public DesktopWindow (Meta.Window window) {
         Object (window: window);

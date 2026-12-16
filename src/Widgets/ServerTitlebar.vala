@@ -65,7 +65,7 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
 
     private float get_window_scale () {
         var display = window.get_display ();
-        return display.get_monitor_scale (window.get_monitor ());
+        return display.get_monitor_scale (Utils.get_window_monitor (window));
     }
 
     private static bool is_dark () {

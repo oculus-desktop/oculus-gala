@@ -342,7 +342,7 @@ public class Gala.Tiling.TilingManager : Object {
             return true;
         }
 
-        var monitor = neighbor_monitor (window.get_monitor (), direction);
+        var monitor = neighbor_monitor (Utils.get_window_monitor (window), direction);
         if (monitor < 0) {
             return false;
         }
@@ -387,7 +387,7 @@ public class Gala.Tiling.TilingManager : Object {
     }
 
     private TileLayout? layout_on_neighbor_monitor (Meta.Window window, Direction direction) {
-        var monitor = neighbor_monitor (window.get_monitor (), direction);
+        var monitor = neighbor_monitor (Utils.get_window_monitor (window), direction);
         var state = states.get (window.get_workspace ());
         return monitor >= 0 && state != null ? state.layouts.get (monitor) : null;
     }
@@ -722,7 +722,7 @@ public class Gala.Tiling.TilingManager : Object {
                 continue;
             }
 
-            int monitor = window.get_monitor ();
+            int monitor = Utils.get_window_monitor (window);
             if (!desired.has_key (monitor)) {
                 desired.set (monitor, new Gee.ArrayList<Meta.Window> ());
             }

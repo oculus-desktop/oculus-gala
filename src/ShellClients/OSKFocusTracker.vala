@@ -35,7 +35,7 @@ public class Gala.OSKFocusTracker : Object {
         }
 
         current_focus_window = new_focus_window;
-        current_monitor = current_focus_window != null ? current_focus_window.get_monitor () : display.get_primary_monitor ();
+        current_monitor = current_focus_window != null ? Utils.get_window_monitor (current_focus_window) : display.get_primary_monitor ();
     }
 
     private Meta.Window? calculate_current_focus_window () {

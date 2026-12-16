@@ -118,7 +118,7 @@ public class Gala.WindowListModel : Object, ListModel {
             return false;
         }
 
-        if (monitor_filter >= 0 && monitor_filter != window.get_monitor ()) {
+        if (monitor_filter >= 0 && monitor_filter != Utils.get_window_monitor (window)) {
             return false;
         }
 

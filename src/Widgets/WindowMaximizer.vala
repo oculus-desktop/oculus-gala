@@ -43,7 +43,7 @@ public class Gala.WindowMaximizer : ActorTarget, RootTarget {
         visible = true;
         controller.progress = (double) current_window.maximized_horizontally;
 
-        var workarea = wm.get_display ().get_workspace_manager ().get_active_workspace ().get_work_area_for_monitor (current_window.get_monitor ());
+        var workarea = wm.get_display ().get_workspace_manager ().get_active_workspace ().get_work_area_for_monitor (Utils.get_window_monitor (current_window));
         var initial_rect = get_initial_rect (workarea);
 
         add_target (new PropertyTarget (TOGGLE_MAXIMIZED, tile, "x", typeof (float), (float) initial_rect.x, (float) workarea.x));

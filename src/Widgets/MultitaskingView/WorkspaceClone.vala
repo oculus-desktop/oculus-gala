@@ -125,10 +125,7 @@ public class Gala.WorkspaceClone : Widget {
         monitor_scale = Utils.get_ui_scaling_factor (display, display.get_primary_monitor ());
         var monitor_geometry = display.get_monitor_geometry (display.get_primary_monitor ());
 
-        var background_click_action = new Clutter.ClickGesture ();
-        background_click_action.recognize.connect (() => activate (true));
-        background = new FramedBackground (display);
-        background.add_action (background_click_action);
+        create_background ();
 
         windows = new WindowListModel (display, STACKING, true, true, display.get_primary_monitor (), workspace);
 
@@ -138,6 +135,25 @@ public class Gala.WorkspaceClone : Widget {
         };
         window_container.window_selected.connect (on_window_selected);
         bind_property ("monitor-scale", window_container, "monitor-scale");
+
+        add_child (window_container);
+
+        unowned var monitor_manager = display.get_context ().get_backend ().get_monitor_manager ();
+        monitor_manager.monitors_changed.connect (update_targets);
+        notify["monitor-scale"].connect (update_targets);
+        update_targets ();
+    }
+
+    /**
+     * The background belongs to one monitor for its whole life, so a new primary monitor needs a new one.
+     */
+    private void create_background () {
+        unowned var display = workspace.get_display ();
+
+        var background_click_action = new Clutter.ClickGesture ();
+        background_click_action.recognize.connect (() => activate (true));
+        background = new FramedBackground (display);
+        background.add_action (background_click_action);
 
         var background_drop_action = new DragDropAction (DragDropActionType.DESTINATION, "multitaskingview-window");
         background.add_action (background_drop_action);
@@ -159,13 +175,7 @@ public class Gala.WorkspaceClone : Widget {
             }
         });
 
-        add_child (background);
-        add_child (window_container);
-
-        unowned var monitor_manager = display.get_context ().get_backend ().get_monitor_manager ();
-        monitor_manager.monitors_changed.connect (update_targets);
-        notify["monitor-scale"].connect (update_targets);
-        update_targets ();
+        insert_child_at_index (background, 0);
     }
 
     ~WorkspaceClone () {
@@ -180,6 +190,11 @@ public class Gala.WorkspaceClone : Widget {
         var primary = display.get_primary_monitor ();
 
         windows.monitor_filter = primary;
+
+        if (background.monitor_index != primary) {
+            background.destroy ();
+            create_background ();
+        }
 
         var monitor = display.get_monitor_geometry (primary);
 

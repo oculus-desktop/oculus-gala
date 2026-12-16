@@ -195,7 +195,7 @@ public class Gala.HideTracker : Object {
             return;
         }
 
-        if (!display.get_monitor_in_fullscreen (panel.window.get_monitor ()) ||
+        if (!display.get_monitor_in_fullscreen (Utils.get_window_monitor (panel.window)) ||
             behavior_settings.get_boolean ("enable-hotcorners-in-fullscreen")
         ) {
             trigger_show ();
