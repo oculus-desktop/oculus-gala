@@ -187,7 +187,7 @@
     </key>
     <key type="as" name="minimize-all">
       <default><![CDATA[['<Super>d']]]></default>
-      <summary>Minimize all windows, including fullscreen ones (Oculus Desktop)</summary>
+      <summary>Hide all windows, including fullscreen games, and bring them back when pressed again (Oculus Desktop)</summary>
       <description></description>
     </key>
     <key type="as" name="expose-all-windows">

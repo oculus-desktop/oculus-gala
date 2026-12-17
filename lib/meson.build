@@ -10,6 +10,7 @@ gala_lib_sources = files(
     'Utils.vala',
     'VrrPlanner.vala',
     'WindowManager.vala',
+    'WineIcon.vala',
     'AppSystem/App.vala',
     'AppSystem/AppCache.vala',
     'AppSystem/AppSystem.vala',

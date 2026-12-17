@@ -174,6 +174,12 @@ public class Gala.WindowSwitcher : AbstractSwitcher, GestureTarget, RootTarget {
 
         monitor_scale = Utils.get_ui_scaling_factor (display, display.get_current_monitor ());
 
+        // A fullscreen game gets a workspace of its own: from there (or from the workspace it left) the switcher
+        // would only know the windows of that one workspace, so it lists all of them
+        if (workspace != null && has_fullscreen_game (display)) {
+            workspace = null;
+        }
+
         var windows = display.get_tab_list (Meta.TabList.NORMAL, workspace);
         if (windows == null) {
             return false;
@@ -191,6 +197,23 @@ public class Gala.WindowSwitcher : AbstractSwitcher, GestureTarget, RootTarget {
         }
 
         return true;
+    }
+
+    private static bool has_fullscreen_game (Meta.Display display) {
+        unowned var active = display.get_workspace_manager ().get_active_workspace ();
+        foreach (unowned var window in display.list_all_windows ()) {
+            if (!Utils.get_window_is_normal (window) || window.get_client_type () != Meta.WindowClientType.X11) {
+                continue;
+            }
+
+            // On the workspace of its own, or minimized away from it: the game is hidden from this workspace's list
+            if (Utils.is_effectively_fullscreen (window)
+                || (WineIcon.is_wine_window (window) && window.get_workspace () != active)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool collect_current_windows (Meta.Display display, Meta.Workspace? workspace) {

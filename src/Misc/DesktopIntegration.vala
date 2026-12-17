@@ -160,6 +160,12 @@ public class Gala.DesktopIntegration : GLib.Object {
                 }
 
                 unowned var icon_png = get_window_toplevel_icon_png (window);
+                Bytes? wine_png = null;
+                if (icon_name == null && icon_png == null) {
+                    wine_png = WineIcon.get_png (window);
+                    icon_png = wine_png;
+                }
+
                 if (icon_png != null) {
                     properties.insert ("icon-png", GLib.Variant.new_from_data<Bytes> (new VariantType ("ay"), icon_png.get_data (), true, icon_png));
                 }

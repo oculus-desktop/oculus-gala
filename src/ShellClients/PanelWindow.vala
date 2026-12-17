@@ -8,6 +8,12 @@
 public class Gala.PanelWindow : ShellWindow, RootTarget {
     private static HashTable<Meta.Window, Meta.Strut?> window_struts = new HashTable<Meta.Window, Meta.Strut?> (null, null);
 
+    /**
+     * Panels that are out of the way of a game that fills the display. While there are any, the struts are not
+     * applied, so a maximized game (Wine games maximize themselves instead of going fullscreen) gets the whole display.
+     */
+    private static HashTable<Meta.Window, bool> struts_suspended_by = new HashTable<Meta.Window, bool> (null, null);
+
     public Clutter.Actor? actor { get { return (Clutter.Actor) window.get_compositor_private (); } }
     public WindowManager wm { get; construct; }
     public PanelAnchor anchor { get; construct set; }
@@ -72,7 +78,9 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
 
     construct {
         window.unmanaging.connect (() => {
-            if (window_struts.remove (window)) {
+            var changed = window_struts.remove (window);
+            changed = struts_suspended_by.remove (window) || changed;
+            if (changed) {
                 update_struts ();
             }
         });
@@ -173,6 +181,7 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
         var focus_overlap = false;
         var focus_maximized_overlap = false;
         var focus_fullscreen_overlap = false;
+        var game_covers_display = false;
 
         Meta.Window? normal_mru_window, any_mru_window;
         normal_mru_window = InternalUtils.get_mru_window (workspace, out any_mru_window);
@@ -191,6 +200,14 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
                 continue;
             }
 
+            // A game that fills the display without the fullscreen state sits next to the panel (the struts keep
+            // it there), but the panel and the dock still step aside for it while it is the window in use
+            if ((window == normal_mru_window || window == any_mru_window)
+                && Utils.is_effectively_fullscreen (window)
+                && Utils.get_window_monitor (window) == get_target_monitor ()) {
+                game_covers_display = true;
+            }
+
             if (!get_panel_rect ().overlap (window.get_frame_rect ())) {
                 continue;
             }
@@ -203,7 +220,15 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
 
             focus_overlap = true;
             focus_maximized_overlap = window.maximized_vertically;
-            focus_fullscreen_overlap = window.fullscreen;
+            focus_fullscreen_overlap = Utils.is_effectively_fullscreen (window);
+        }
+
+        if (workspace == window.display.get_workspace_manager ().get_active_workspace ()) {
+            set_struts_suspended (game_covers_display);
+        }
+
+        if (game_covers_display) {
+            return true;
         }
 
         switch (hide_mode) {
@@ -215,6 +240,20 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
         }
 
         return false;
+    }
+
+    private void set_struts_suspended (bool suspended) {
+        if (suspended == struts_suspended_by.contains (window)) {
+            return;
+        }
+
+        if (suspended) {
+            struts_suspended_by[window] = true;
+        } else {
+            struts_suspended_by.remove (window);
+        }
+
+        update_struts ();
     }
 
     private void make_exclusive () {
@@ -259,8 +298,10 @@ public class Gala.PanelWindow : ShellWindow, RootTarget {
     private static void apply_struts (Meta.Display display) {
         var list = new SList<Meta.Strut?> ();
 
-        foreach (var window_strut in window_struts.get_values ()) {
-            list.append (window_strut);
+        if (struts_suspended_by.size () == 0) {
+            foreach (var window_strut in window_struts.get_values ()) {
+                list.append (window_strut);
+            }
         }
 
         foreach (var workspace in display.get_workspace_manager ().get_workspaces ()) {

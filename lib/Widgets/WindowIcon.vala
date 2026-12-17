@@ -72,12 +72,20 @@ public class Gala.WindowIcon : Clutter.Actor {
         var app_icon = Utils.get_icon_for_window (window);
 
         var name = get_toplevel_icon_name (window);
-        var png = get_toplevel_icon_png (window);
+        unowned var png = get_toplevel_icon_png (window);
+
+        // Windows programs under Wine only tell a 32x32 icon; their .exe has the real ones
+        Bytes? wine_png = null;
+        if (name == null && png == null) {
+            wine_png = WineIcon.get_png (window);
+        }
 
         if (name != null && Icon.has_themed_icon (name)) {
             icon.gicon = new ThemedIcon (name);
         } else if (png != null) {
             icon.png = png;
+        } else if (wine_png != null) {
+            icon.png = wine_png;
         } else {
             icon.gicon = app_icon;
             remove_badge ();

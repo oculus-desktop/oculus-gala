@@ -9,6 +9,9 @@
 #include <meta/window.h>
 #include <meta/meta-wayland-surface.h>
 
+/* Minimizes a window that did not offer the minimize function (Wine games) */
+void meta_window_minimize_forced (MetaWindow *window);
+
 void meta_window_set_server_frame_inset (MetaWindow *window, int left, int right, int top, int bottom);
 
 /* wp-content-type-v1 hint: 0 none, 1 photo, 2 video, 3 game */

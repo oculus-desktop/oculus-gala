@@ -257,9 +257,13 @@ public class Gala.WindowTracker : GLib.Object {
         /* Check if the window was opened from within a sandbox; if this
         * is the case, a corresponding .desktop file is guaranteed to match;
         */
-        result = get_app_from_sandboxed_app_id (window);
-        if (result != null) {
-            return result;
+        // A Windows program in a launcher's Wine (WoW in Lutris) is not the launcher: it gets an app of its own,
+        // with the icon of its .exe, rather than the icon of the launcher that is the sandbox's app
+        if (!WineIcon.is_wine_window (window)) {
+            result = get_app_from_sandboxed_app_id (window);
+            if (result != null) {
+                return result;
+            }
         }
 
         /* Check if the window has a GApplication ID attached; this is

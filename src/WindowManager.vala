@@ -73,6 +73,7 @@ namespace Gala {
         private ActivityReporter? activity_reporter;
 
         private WindowMover window_mover;
+        private Gee.ArrayList<Meta.Window> windows_hidden_by_toggle = new Gee.ArrayList<Meta.Window> ();
 
         private FilterManager filter_manager;
 
@@ -135,7 +136,6 @@ namespace Gala {
             init_a11y ();
 
             AccessDialog.watch_portal ();
-
 
             filter_manager = new FilterManager (this);
             notifications_manager = new NotificationsManager ();
@@ -252,7 +252,7 @@ namespace Gala {
             display.add_keybinding ("terminal", keybinding_settings, IGNORE_AUTOREPEAT, () => launch_action (ActionKeys.TERMINAL_ACTION));
 
             // NON_MASKABLE: games that grab the keyboard must not be able to swallow this one
-            display.add_keybinding ("minimize-all", keybinding_settings, IGNORE_AUTOREPEAT | NON_MASKABLE, minimize_all_windows);
+            display.add_keybinding ("minimize-all", keybinding_settings, IGNORE_AUTOREPEAT | NON_MASKABLE, toggle_minimize_all_windows);
 
             display.add_keybinding ("toggle-multitasking-view", keybinding_settings, IGNORE_AUTOREPEAT, layout_manager.multitasking_view.toggle);
 
@@ -418,7 +418,6 @@ namespace Gala {
             }
         }
 
-
         private bool handle_super_scroll (uint32 timestamp, double dx, double dy) {
             if (behavior_settings.get_enum ("super-scroll-action") != 1) {
                 return Clutter.EVENT_PROPAGATE;
@@ -498,16 +497,30 @@ namespace Gala {
             desktop_hidden_windows.remove (window);
         }
 
+        [CCode (cname = "meta_window_minimize_forced", cheader_filename = "oculus-mutter-compat.h")]
+        private extern static void minimize_forced (Meta.Window window);
+
         /**
-         * Minimizes every window on every workspace, including fullscreen ones.
+         * Minimizes every window on every workspace, including fullscreen ones and games that do not offer a
+         * minimize function. Pressed again, it brings back the windows it hid.
          */
-        private void minimize_all_windows () {
+        private void toggle_minimize_all_windows () {
+            if (!windows_hidden_by_toggle.is_empty) {
+                restore_windows_hidden_by_toggle ();
+                return;
+            }
+
             unowned var display = get_display ();
 
             var windows = new SList<Meta.Window> ();
             foreach (unowned var window in display.list_all_windows ()) {
-                if (window.minimized || window.is_override_redirect () || window.skip_taskbar
+                if (window.minimized || window.is_override_redirect ()
                     || ShellClientsManager.get_instance ().is_shell_window (window)) {
+                    continue;
+                }
+
+                // Some windows ask to stay out of the taskbar; a game that does so is still what the user sees
+                if (window.skip_taskbar && !Utils.is_effectively_fullscreen (window)) {
                     continue;
                 }
 
@@ -520,8 +533,62 @@ namespace Gala {
 
             // Bottom to top, so focus does not jump from window to window on the way down
             foreach (unowned var window in display.sort_windows_by_stacking (windows)) {
-                window.minimize ();
+                windows_hidden_by_toggle.add (window);
+                window.notify["minimized"].connect (on_hidden_window_minimized_changed);
+                window.unmanaged.connect (on_hidden_window_unmanaged);
+
+                if (window.can_minimize ()) {
+                    window.minimize ();
+                } else {
+                    minimize_forced (window);
+                }
             }
+        }
+
+        private void restore_windows_hidden_by_toggle () {
+            var windows = windows_hidden_by_toggle;
+            windows_hidden_by_toggle = new Gee.ArrayList<Meta.Window> ();
+
+            Meta.Window? last = null;
+            foreach (var window in windows) {
+                window.notify["minimized"].disconnect (on_hidden_window_minimized_changed);
+                window.unmanaged.disconnect (on_hidden_window_unmanaged);
+
+                if (window.minimized) {
+                    window.unminimize ();
+                    last = window;
+                }
+            }
+
+            // The window that was on top gets the focus back
+            if (last != null) {
+                last.activate (get_display ().get_current_time ());
+            }
+        }
+
+        /** The user brought one of the hidden windows back by hand: that is no longer a hide-all to undo. */
+        private void on_hidden_window_minimized_changed (Object obj, ParamSpec pspec) {
+            var window = (Meta.Window) obj;
+            if (window.minimized) {
+                return;
+            }
+
+            forget_hidden_windows ();
+        }
+
+        private void on_hidden_window_unmanaged (Meta.Window window) {
+            window.notify["minimized"].disconnect (on_hidden_window_minimized_changed);
+            window.unmanaged.disconnect (on_hidden_window_unmanaged);
+            windows_hidden_by_toggle.remove (window);
+        }
+
+        private void forget_hidden_windows () {
+            foreach (var window in windows_hidden_by_toggle) {
+                window.notify["minimized"].disconnect (on_hidden_window_minimized_changed);
+                window.unmanaged.disconnect (on_hidden_window_unmanaged);
+            }
+
+            windows_hidden_by_toggle.clear ();
         }
 
         private void handle_cycle_workspaces (Meta.Display display, Meta.Window? window, Clutter.KeyEvent? event,

@@ -295,6 +295,57 @@ namespace Gala {
             }
         }
 
+        /**
+         * Whether the window takes the whole display like a fullscreen window does, so the panel and the dock
+         * have no business on top of it. Besides real fullscreen windows this counts what games do under Wine:
+         * a maximized window without decorations that GameMode knows as a game or that is a Wine program, or an X11
+         * window that covers its monitor, none of which asks for the fullscreen state.
+         */
+        public static bool is_effectively_fullscreen (Meta.Window window) {
+            if (window.fullscreen) {
+                return true;
+            }
+
+            if (window.minimized || !get_window_is_normal (window) || window.get_transient_for () != null) {
+                return false;
+            }
+
+            var is_x11 = window.get_client_type () == Meta.WindowClientType.X11;
+            var is_game = GameMode.get_default ().is_game_process ((int) window.get_pid ());
+
+            var frame = window.get_frame_rect ();
+            var monitor = window.display.get_monitor_geometry (get_window_monitor (window));
+
+            // The "decorated" property is not reliable for X11 clients: a window has no frame of its own
+            // when what the client drew is as big as the frame
+            var buffer = window.get_buffer_rect ();
+            var undecorated = is_x11 ? (buffer.width == frame.width && buffer.height == frame.height) : !window.decorated;
+
+            // A window as big as the display is not one that struts leave room for. Wine games ask for the size
+            // of the display even when mutter has them maximized below the panel, and then run off the bottom.
+            var is_display_sized = frame.width >= monitor.width && frame.height >= monitor.height;
+            if (is_display_sized && (is_x11 || is_game)) {
+                return true;
+            }
+
+            var covers_monitor = frame.x <= monitor.x && frame.y <= monitor.y
+                && frame.x + frame.width >= monitor.x + monitor.width
+                && frame.y + frame.height >= monitor.y + monitor.height;
+            if (covers_monitor && (is_x11 || is_game) && undecorated) {
+                return true;
+            }
+
+            // Struts keep a maximized window off the panel, so it never covers the monitor
+            var maximized = window.maximized_horizontally && window.maximized_vertically;
+            if (!maximized || !undecorated) {
+                return false;
+            }
+
+            // A Wine program that maximizes itself without a frame is a game (or its launcher) in "windowed fullscreen"
+            unowned var wm_class = window.get_wm_class ();
+            return is_game || (is_x11 && wm_class != null && wm_class.down ().has_suffix (".exe"));
+        }
+
         public static int calculate_button_size (float monitor_scale) {
             return Utils.scale_to_int (BUTTON_SIZE, monitor_scale);
         }
