@@ -159,8 +159,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
             return;
         }
 
-        ManagedClient.make_dock (window);
-        // TODO: Return if requested by window that's not a trusted client?
+        window.set_type (DOCK);
 
         panel_windows[window] = new PanelWindow (wm, window, anchor, layer_shell);
 
@@ -355,7 +354,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     }
 
     public void make_greeter (Meta.Window window) {
-        ManagedClient.make_desktop (window);
+        window.set_type (DESKTOP);
 
         wm.override_window_group (window, LOCK_SCREEN);
 

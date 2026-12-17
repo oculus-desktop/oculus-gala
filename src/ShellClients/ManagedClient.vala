@@ -16,7 +16,6 @@ public class Gala.ManagedClient : Object {
     public string[] args { private get; construct; }
     public bool restart { private get; private set; default = true; }
 
-    private static Gee.List<unowned ManagedClient> instances = new Gee.LinkedList<unowned ManagedClient> (null);
     private Meta.WaylandClient? wayland_client;
     private Subprocess? subprocess;
 
@@ -35,13 +34,7 @@ public class Gala.ManagedClient : Object {
         }
     }
 
-    ~ManagedClient () {
-        instances.remove (this);
-    }
-
     construct {
-        instances.add (this);
-
         start_wayland.begin ();
 
         display.window_created.connect ((window) => {
@@ -59,16 +52,6 @@ public class Gala.ManagedClient : Object {
             }
         });
     }
-
-    public static void make_dock (Meta.Window window) {
-        window.set_type (Meta.WindowType.DOCK);
-    }
-
-
-    public static void make_desktop (Meta.Window window) {
-        window.set_type (Meta.WindowType.DESKTOP);
-    }
-
 
     private async void start_wayland () {
         var subprocess_launcher = new GLib.SubprocessLauncher (INHERIT_FDS);
