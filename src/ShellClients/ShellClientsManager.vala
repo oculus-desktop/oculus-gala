@@ -290,7 +290,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
             return;
         }
 
-        ManagedClient.make_desktop (window);
+        window.set_type (DESKTOP);
 
         desktop_windows[window] = new DesktopWindow (window);
 
