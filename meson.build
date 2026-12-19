@@ -38,6 +38,7 @@ add_project_arguments([
         '--target-glib=' + glib_version_required,
         '--hide-internal',
         '--vapidir=' + vapi_dir,
+        '--pkg=gio-intents',
     ],
     language: 'vala',
 )
@@ -64,6 +65,10 @@ add_project_arguments([
 atk_bridge_dep = dependency('atk-bridge-2.0')
 gdk_pixbuf_def = dependency ('gdk-pixbuf-2.0')
 gtk4_dep = dependency('gtk4')
+# XDG Intents (the default terminal) are new in GLib 2.91
+if dependency('glib-2.0').version().version_compare('<2.91')
+    error('GLib 2.91 or newer is required')
+endif
 glib_dep = dependency('glib-2.0', version: '>= @0@'.format(glib_version_required))
 gobject_dep = dependency('gobject-2.0', version: '>= @0@'.format(glib_version_required))
 gio_dep = dependency('gio-2.0', version: '>= @0@'.format(glib_version_required))

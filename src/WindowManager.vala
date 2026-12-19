@@ -410,12 +410,29 @@ namespace Gala {
                     return;
                 }
 
+                // Unless a command was set for it, the terminal key opens the default terminal
+                if (action_key == ActionKeys.TERMINAL_ACTION && action == "") {
+                    launch_default_terminal ();
+                    return;
+                }
+
                 if (action != null) {
                     Process.spawn_command_line_async (action);
                 }
             } catch (Error e) {
                 warning (e.message);
             }
+        }
+
+        private void launch_default_terminal () throws Error {
+            var terminal = Intents.get_default_for_intent ("org.freedesktop.Terminal1", null) ??
+                           new DesktopAppInfo ("com.oculusdesktop.terminal.desktop");
+            if (terminal == null) {
+                warning ("No terminal is installed");
+                return;
+            }
+
+            terminal.launch (null, null);
         }
 
         private bool handle_super_scroll (uint32 timestamp, double dx, double dy) {

@@ -114,9 +114,9 @@
       <description>Sets the command to run when the panel-main-menu keybinding is pressed.</description>
     </key>
     <key type="s" name="terminal-action">
-      <default>'com.oculusdesktop.terminal'</default>
+      <default>''</default>
       <summary>Terminal action</summary>
-      <description>Sets the command to run when the terminal keybinding is pressed.</description>
+      <description>Sets the command to run when the terminal keybinding is pressed. When empty, the default terminal (XDG Terminal Intent) is opened.</description>
     </key>
     <key type="s" name="toggle-recording-action">
       <default>''</default>
