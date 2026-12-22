@@ -786,7 +786,13 @@ namespace Gala {
             modal_focus_window = null;
 
             unowned var display = get_display ();
-            display.get_compositor ().enable_unredirect ();
+            // When the session ends the compositor goes before the last windows do, and their modal grabs end here
+            unowned var compositor = display.get_compositor ();
+            if (compositor == null) {
+                return;
+            }
+
+            compositor.enable_unredirect ();
             display.focus_default_window (display.get_current_time ());
         }
 
