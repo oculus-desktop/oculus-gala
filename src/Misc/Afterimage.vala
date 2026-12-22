@@ -91,7 +91,26 @@ public class Gala.Afterimage : GLib.Object {
             return false;
         }
 
-        return yield hold ();
+        var held = yield hold ();
+        if (!held) {
+            remove_frames ();
+        }
+
+        return held;
+    }
+
+    private void remove_frames () {
+        try {
+            var dir = Dir.open (DIRECTORY);
+            string? name;
+            while ((name = dir.read_name ()) != null) {
+                if (name.has_prefix ("frame-") || name.has_prefix (".frame-")) {
+                    FileUtils.unlink (Path.build_filename (DIRECTORY, name));
+                }
+            }
+        } catch (Error e) {
+            // nothing to remove
+        }
     }
 
     private async void wait (uint milliseconds) {
@@ -196,17 +215,22 @@ public class Gala.Afterimage : GLib.Object {
                 continue;
             }
 
+            var path = Path.build_filename (DIRECTORY, name);
             try {
-                var pixbuf = new Gdk.Pixbuf.from_file (Path.build_filename (DIRECTORY, name));
+                var pixbuf = new Gdk.Pixbuf.from_file (path);
                 // The file names are in pixels; the stage is in logical pixels
                 var monitor = display.get_monitor_index_for_rect ({ int.parse (parts[0]), int.parse (parts[1]), 1, 1 });
                 var rect = display.get_monitor_geometry (monitor < 0 ? 0 : monitor);
-                overlay.add_child (new FrameActor (display, pixbuf) {
-                    x = rect.x, y = rect.y, width = rect.width, height = rect.height
-                });
+                var frame = FrameActor.create (display, pixbuf);
+                frame.set_position (rect.x, rect.y);
+                frame.set_size (rect.width, rect.height);
+                overlay.add_child (frame);
             } catch (Error e) {
-                warning ("Cannot read the frame %s: %s", name, e.message);
+                warning ("Cannot show the frame %s: %s", name, e.message);
             }
+
+            // Whoever holds the screen has had its chance by now; a frame left behind would show up in a later session
+            FileUtils.unlink (path);
         }
 
         if (overlay.get_n_children () == 0) {
@@ -308,29 +332,33 @@ public class Gala.Afterimage : GLib.Object {
 private class Gala.FrameActor : Clutter.Actor {
     private Cogl.Pipeline pipeline;
 
-    public FrameActor (Meta.Display display, Gdk.Pixbuf pixbuf) throws Error {
+    // Not throwing: a constructor that throws, called with an object initializer, is unreferenced twice
+    private FrameActor (Cogl.Pipeline pipeline) {
+        this.pipeline = pipeline;
+    }
+
+    public static FrameActor create (Meta.Display display, Gdk.Pixbuf source) throws Error {
+        // Always with alpha, so the upload does not depend on the GPU taking 24-bit pixels
+        var pixbuf = source.has_alpha ? source : source.add_alpha (false, 0, 0, 0);
         var ctx = Utils.get_clutter_backend_from_display (display).get_cogl_context ();
-        var components = pixbuf.has_alpha ? Cogl.TextureComponents.RGBA : Cogl.TextureComponents.RGB;
 
         Cogl.Texture texture = new Cogl.Texture2D.with_size (ctx, pixbuf.width, pixbuf.height);
-        texture.set_components (components);
+        texture.set_components (Cogl.TextureComponents.RGBA);
         try {
             texture.allocate ();
         } catch {
             texture = new Cogl.Texture2DSliced.with_size (ctx, pixbuf.width, pixbuf.height, Cogl.TEXTURE_MAX_WASTE);
-            texture.set_components (components);
+            texture.set_components (Cogl.TextureComponents.RGBA);
         }
 
-        if (!texture.set_data (
-            pixbuf.has_alpha ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888,
-            pixbuf.rowstride, pixbuf.get_pixels (), 0
-        )) {
+        if (!texture.set_data (Cogl.PixelFormat.RGBA_8888, pixbuf.rowstride, pixbuf.get_pixels (), 0)) {
             throw new FileError.FAILED ("Cannot upload the frame");
         }
 
-        pipeline = new Cogl.Pipeline (ctx);
+        var pipeline = new Cogl.Pipeline (ctx);
         pipeline.set_layer_texture (0, texture);
         pipeline.set_layer_filters (0, Cogl.PipelineFilter.LINEAR, Cogl.PipelineFilter.LINEAR);
+        return new FrameActor (pipeline);
     }
 
     public override void paint_node (Clutter.PaintNode node, Clutter.PaintContext paint_context) {
