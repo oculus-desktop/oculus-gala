@@ -8,7 +8,18 @@ public class Gala.BlurEffect : Clutter.Effect {
     private const float MAX_RADIUS = 12.0f;
 
     public new Clutter.Actor actor { get; construct; }
-    public float radius { get; construct; }
+    private float _radius;
+    /** Changing it repaints, so it can be animated (see AfterimageCapture) */
+    public float radius {
+        get { return _radius; }
+        set {
+            _radius = value;
+            blur_applied = false;
+            if (actor != null) {
+                actor.queue_redraw ();
+            }
+        }
+    }
 
     private bool actor_painted = false;
     private bool blur_applied = false;

@@ -1,0 +1,342 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Keeps the greeter's last frame on screen across the swap to the user's session (docs/adr/0035-afterimage.md).
+ *
+ * In the greeter's compositor, Prepare () unblurs the wallpaper, writes what is on screen to /run/oculus-afterimage and
+ * has oculus-afterimage paint it into the framebuffer, which the kernel puts back when this compositor exits.
+ * In the user's compositor, the same frame is shown on top of everything while the shell starts, then fades away and
+ * the dock and the rest of the indicators come in.
+ */
+[DBus (name = "com.oculusdesktop.gala.Afterimage")]
+public class Gala.Afterimage : GLib.Object {
+    private const string DIRECTORY = "/run/oculus-afterimage";
+    private const string SOCKET = "/run/oculus-afterimage/hold.sock";
+    private const uint UNBLUR_MS = 300;
+    // Safety: a panel that never shows must not leave a frozen picture on the screen
+    private const uint TIMEOUT_SECONDS = 8;
+    // The panel slides in behind the frame; let it finish before the frame goes
+    private const uint SETTLE_MS = 450;
+    private const uint FADE_MS = 250;
+
+    private static Afterimage? instance;
+
+    public static unowned Afterimage? get_default () {
+        return instance;
+    }
+
+    /** True from the start of a session that follows a greeter until the frame has gone. Wingpanel follows it. */
+    public bool showing { get; private set; default = false; }
+
+    private WindowManagerGala wm;
+    private LockScreen lock_screen;
+    private Clutter.Actor? overlay = null;
+    private uint timeout_id = 0;
+    private bool panels_ready = false;
+    private SList<PanelWindow> waiting_panels = new SList<PanelWindow> ();
+
+    [DBus (visible = false)]
+    public static void init (WindowManagerGala wm, LockScreen lock_screen) {
+        instance = new Afterimage (wm, lock_screen);
+
+        Bus.own_name (
+            SESSION, "com.oculusdesktop.gala.Afterimage", NONE,
+            (connection) => {
+                try {
+                    connection.register_object ("/com/oculusdesktop/gala/Afterimage", instance);
+                } catch (Error e) {
+                    warning ("Cannot export the afterimage service: %s", e.message);
+                }
+            },
+            null,
+            (connection, name) => warning ("Lost the name %s", name)
+        );
+
+        if (!SessionSettings.is_greeter ()) {
+            instance.show_frame ();
+        }
+    }
+
+    private Afterimage (WindowManagerGala wm, LockScreen lock_screen) {
+        this.wm = wm;
+        this.lock_screen = lock_screen;
+    }
+
+    // --- greeter side ---------------------------------------------------------------------------------------------
+
+    /**
+     * Makes the screen look like the session that is about to start and asks the helper to hold it. Returns whether
+     * the helper holds the frame; either way the login goes on.
+     */
+    public async bool prepare () throws DBusError, IOError {
+        if (!SessionSettings.is_greeter ()) {
+            return false;
+        }
+
+        lock_screen.window_group.visible = false;
+        yield unblur ();
+        // One more frame, so what was just drawn is what is captured
+        yield wait (50);
+
+        DirUtils.create_with_parents (DIRECTORY, 0755);
+        var display = wm.get_display ();
+        var written = 0;
+        for (var i = 0; i < display.get_n_monitors (); i++) {
+            if (capture (i)) {
+                written++;
+            }
+        }
+
+        if (written == 0) {
+            return false;
+        }
+
+        return yield hold ();
+    }
+
+    private async void wait (uint milliseconds) {
+        Timeout.add (milliseconds, () => {
+            wait.callback ();
+            return Source.REMOVE;
+        });
+        yield;
+    }
+
+    private async void unblur () {
+        var effect = lock_screen.background_blur;
+        var from = effect.radius;
+        var started = GLib.get_monotonic_time ();
+        Timeout.add (16, () => {
+            var progress = double.min ((GLib.get_monotonic_time () - started) / (UNBLUR_MS * 1000.0), 1.0);
+            // ease out
+            effect.radius = (float) (from * (1 - (1 - Math.pow (1 - progress, 3))));
+            if (progress >= 1.0) {
+                unblur.callback ();
+                return Source.REMOVE;
+            }
+
+            return Source.CONTINUE;
+        });
+        yield;
+    }
+
+    /** One file per monitor, named after where the monitor is in pixels */
+    private bool capture (int monitor) {
+        var display = wm.get_display ();
+        var rect = display.get_monitor_geometry (monitor);
+        var scale = display.get_monitor_scale (monitor);
+        int width, height;
+        float capture_scale;
+        wm.stage.get_capture_final_size ({ rect.x, rect.y, rect.width, rect.height }, out width, out height, out capture_scale);
+
+        var image = new Cairo.ImageSurface (Cairo.Format.ARGB32, width, height);
+        try {
+            wm.stage.paint_to_buffer (
+                { rect.x, rect.y, rect.width, rect.height },
+                capture_scale,
+                image.get_data (),
+                image.get_stride (),
+                GLib.ByteOrder.HOST == GLib.ByteOrder.LITTLE_ENDIAN ? Cogl.PixelFormat.BGRA_8888_PRE : Cogl.PixelFormat.ARGB_8888_PRE,
+                null,
+                Clutter.PaintFlag.NO_CURSORS
+            );
+        } catch (Error e) {
+            warning ("Cannot capture monitor %d: %s", monitor, e.message);
+            return false;
+        }
+
+        var name = "frame-%dx%d.png".printf ((int) (rect.x * scale), (int) (rect.y * scale));
+        var temporary = Path.build_filename (DIRECTORY, "." + name);
+        var final = Path.build_filename (DIRECTORY, name);
+        if (image.write_to_png (temporary) != Cairo.Status.SUCCESS) {
+            warning ("Cannot write %s", temporary);
+            return false;
+        }
+
+        // Readable by the user's session, which shows the same picture
+        FileUtils.chmod (temporary, 0644);
+        return FileUtils.rename (temporary, final) == 0;
+    }
+
+    private async bool hold () {
+        try {
+            var client = new SocketClient () { timeout = 5 };
+            var connection = yield client.connect_async (new UnixSocketAddress (SOCKET));
+            yield connection.output_stream.write_all_async ("hold\n".data, Priority.DEFAULT, null, null);
+            var reply = yield new DataInputStream (connection.input_stream).read_line_async ();
+            if (reply == "ready") {
+                return true;
+            }
+
+            warning ("The frame holder said: %s", reply ?? "nothing");
+        } catch (Error e) {
+            // Not installed, or not allowed: the login still works, with the console in between as before
+            warning ("Cannot reach the frame holder: %s", e.message);
+        }
+
+        return false;
+    }
+
+    // --- session side ---------------------------------------------------------------------------------------------
+
+    private void show_frame () {
+        Dir dir;
+        try {
+            dir = Dir.open (DIRECTORY);
+        } catch (Error e) {
+            return;
+        }
+
+        var display = wm.get_display ();
+        overlay = new Clutter.Actor () { reactive = false };
+        string? name;
+        while ((name = dir.read_name ()) != null) {
+            var parts = name.has_prefix ("frame-") && name.has_suffix (".png") ? name[6:name.length - 4].split ("x") : new string[0];
+            if (parts.length != 2) {
+                continue;
+            }
+
+            try {
+                var pixbuf = new Gdk.Pixbuf.from_file (Path.build_filename (DIRECTORY, name));
+                // The file names are in pixels; the stage is in logical pixels
+                var monitor = display.get_monitor_index_for_rect ({ int.parse (parts[0]), int.parse (parts[1]), 1, 1 });
+                var rect = display.get_monitor_geometry (monitor < 0 ? 0 : monitor);
+                overlay.add_child (new FrameActor (display, pixbuf) {
+                    x = rect.x, y = rect.y, width = rect.width, height = rect.height
+                });
+            } catch (Error e) {
+                warning ("Cannot read the frame %s: %s", name, e.message);
+            }
+        }
+
+        if (overlay.get_n_children () == 0) {
+            overlay = null;
+            return;
+        }
+
+        // Above everything: the shell windows, the dock and the panel are all drawn behind it
+        wm.stage.add_child (overlay);
+        wm.stage.set_child_above_sibling (overlay, null);
+        showing = true;
+        timeout_id = Timeout.add_seconds (TIMEOUT_SECONDS, () => {
+            timeout_id = 0;
+            finish ();
+            return Source.REMOVE;
+        });
+
+        // The helper may let go of the console now: our own frame is what is on screen
+        release.begin ();
+    }
+
+    private async void release () {
+        // After a frame is presented, so the console does not come back for even one
+        yield wait (100);
+        try {
+            var client = new SocketClient () { timeout = 5 };
+            var connection = yield client.connect_async (new UnixSocketAddress (SOCKET));
+            yield connection.output_stream.write_all_async ("release\n".data, Priority.DEFAULT, null, null);
+        } catch (Error e) {
+            warning ("Cannot reach the frame holder: %s", e.message);
+        }
+    }
+
+    /** True while the frame covers the screen. The dock waits for it to go; the top panel does not */
+    [DBus (visible = false)]
+    public bool covers_screen () {
+        return showing;
+    }
+
+    /** Called when the panels have all been told to start. The frame goes once they have settled behind it. */
+    [DBus (visible = false)]
+    public void panels_started () {
+        if (!showing || panels_ready) {
+            return;
+        }
+
+        panels_ready = true;
+        Timeout.add (SETTLE_MS, () => {
+            fade ();
+            return Source.REMOVE;
+        });
+    }
+
+    /** A panel to start when the frame has gone */
+    [DBus (visible = false)]
+    public void start_after_frame (PanelWindow panel) {
+        waiting_panels.append (panel);
+    }
+
+    private void fade () {
+        if (overlay == null) {
+            finish ();
+            return;
+        }
+
+        overlay.save_easing_state ();
+        overlay.set_easing_duration (FADE_MS);
+        overlay.set_easing_mode (Clutter.AnimationMode.EASE_OUT_QUAD);
+        overlay.opacity = 0;
+        overlay.restore_easing_state ();
+        Timeout.add (FADE_MS + 20, () => {
+            finish ();
+            return Source.REMOVE;
+        });
+    }
+
+    private void finish () {
+        if (timeout_id != 0) {
+            Source.remove (timeout_id);
+            timeout_id = 0;
+        }
+
+        if (overlay != null) {
+            overlay.destroy ();
+            overlay = null;
+        }
+
+        // Tells wingpanel to slide in the rest of the indicators
+        showing = false;
+        foreach (unowned var panel in waiting_panels) {
+            panel.animate_start ();
+        }
+
+        waiting_panels = new SList<PanelWindow> ();
+    }
+}
+
+/** A picture drawn as it is, ready from the first frame (a Meta.Background would load it in the background) */
+private class Gala.FrameActor : Clutter.Actor {
+    private Cogl.Pipeline pipeline;
+
+    public FrameActor (Meta.Display display, Gdk.Pixbuf pixbuf) throws Error {
+        var ctx = Utils.get_clutter_backend_from_display (display).get_cogl_context ();
+        var components = pixbuf.has_alpha ? Cogl.TextureComponents.RGBA : Cogl.TextureComponents.RGB;
+
+        Cogl.Texture texture = new Cogl.Texture2D.with_size (ctx, pixbuf.width, pixbuf.height);
+        texture.set_components (components);
+        try {
+            texture.allocate ();
+        } catch {
+            texture = new Cogl.Texture2DSliced.with_size (ctx, pixbuf.width, pixbuf.height, Cogl.TEXTURE_MAX_WASTE);
+            texture.set_components (components);
+        }
+
+        if (!texture.set_data (
+            pixbuf.has_alpha ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888,
+            pixbuf.rowstride, pixbuf.get_pixels (), 0
+        )) {
+            throw new FileError.FAILED ("Cannot upload the frame");
+        }
+
+        pipeline = new Cogl.Pipeline (ctx);
+        pipeline.set_layer_texture (0, texture);
+        pipeline.set_layer_filters (0, Cogl.PipelineFilter.LINEAR, Cogl.PipelineFilter.LINEAR);
+    }
+
+    public override void paint_node (Clutter.PaintNode node, Clutter.PaintContext paint_context) {
+        var box = get_allocation_box ();
+        var pipeline_node = new Clutter.PipelineNode (pipeline);
+        node.add_child (pipeline_node);
+        pipeline_node.add_rectangle ({ 0.0f, 0.0f, box.get_width (), box.get_height () });
+    }
+}

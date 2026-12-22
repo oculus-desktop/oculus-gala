@@ -225,6 +225,7 @@ namespace Gala {
             layout_manager.init_ui (this);
 
             lock_screen_manager = new LockScreenManager (layout_manager.lock_screen);
+            Afterimage.init (this, layout_manager.lock_screen);
 
             screensaver = new ScreenSaverManager (layout_manager.session_locker);
 

@@ -22,6 +22,8 @@ public class Gala.RemoteAccessManager : Object {
     [DBus (visible = false)]
     public RemoteAccessManager (WindowManagerGala wm) {
         this.wm = wm;
+        // A marker left behind by a compositor that crashed with a client connected
+        set_remote_client_marker (false);
         unowned var display = wm.get_display ();
         unowned var monitor_manager = display.get_context ().get_backend ().get_monitor_manager ();
         monitor_manager.monitors_changed.connect (() => {
@@ -72,6 +74,8 @@ public class Gala.RemoteAccessManager : Object {
 
             remote_desktop_server = sender;
             remote_desktop_watch = Bus.watch_name (SESSION, sender, NONE, null, () => remote_desktop_left ());
+            // Before the lock, so no prompt can start without it
+            set_remote_client_marker (true);
 
             // Lock before touching the monitors, so a physical screen that keeps its last frame keeps the lock screen
             lock_session ();
@@ -90,9 +94,29 @@ public class Gala.RemoteAccessManager : Object {
         return wm.screensaver == null || wm.screensaver.session_locker.is_locked;
     }
 
+    /**
+     * PolicyKit prompts accept a PIN, but never while someone is typing from a remote desktop client. The PAM module
+     * (pam_oculus_pin.so local-only), which runs as root and cannot ask this session, looks for this file.
+     */
+    private static void set_remote_client_marker (bool present) {
+        var path = Path.build_filename (Environment.get_user_runtime_dir (), "oculus-remote-client");
+        try {
+            if (present) {
+                FileUtils.set_contents (path, "");
+            } else {
+                File.new_for_path (path).delete ();
+            }
+        } catch (Error e) {
+            if (!(e is IOError.NOT_FOUND)) {
+                warning ("Could not update %s: %s", path, e.message);
+            }
+        }
+    }
+
     private void remote_desktop_left () {
         remote_desktop_server = null;
         Bus.unwatch_name (remote_desktop_watch);
+        set_remote_client_marker (false);
         // Mutter brings the usual layout back by itself once the virtual monitor is gone
         lock_session ();
     }

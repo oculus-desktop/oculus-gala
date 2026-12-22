@@ -12,6 +12,8 @@ public class Gala.LockScreen : Clutter.Actor {
 
     public Clutter.Actor window_group { get; private set; }
     public Clutter.Actor shell_group { get; private set; }
+    /** The wallpaper behind the greeter, blurred until the greeter hands over to the session (AfterimageCapture) */
+    public BlurEffect background_blur { get; private set; }
 
     private bool active;
     private ModalProxy? modal_proxy;
@@ -22,7 +24,8 @@ public class Gala.LockScreen : Clutter.Actor {
 
     construct {
         var background = new BackgroundContainer (wm.get_display ());
-        background.add_effect (new BlurEffect (background, 18));
+        background_blur = new BlurEffect (background, 18);
+        background.add_effect (background_blur);
 
         window_group = new Clutter.Actor ();
         shell_group = new Clutter.Actor ();

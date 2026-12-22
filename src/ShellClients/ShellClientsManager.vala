@@ -148,8 +148,10 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
 
             starting_panels = 0;
             foreach (var window in panel_windows.get_values ()) {
-                window.animate_start ();
+                start_panel (window);
             }
+
+            Afterimage.get_default ()?.panels_started ();
         }
     }
 
@@ -177,7 +179,8 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
 
     private void on_panel_ready (Meta.WindowActor actor) {
         if (starting_panels == 0) {
-            panel_windows[actor.meta_window].animate_start ();
+            start_panel (panel_windows[actor.meta_window]);
+            Afterimage.get_default ()?.panels_started ();
             return;
         }
 
@@ -186,9 +189,25 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
 
         if (starting_panels == 0) {
             foreach (var window in panel_windows.get_values ()) {
-                window.animate_start ();
+                start_panel (window);
             }
+
+            Afterimage.get_default ()?.panels_started ();
         }
+    }
+
+    /**
+     * Straight after a greeter the top panel is already on screen in the afterimage and slides in behind it. The dock
+     * waits for the afterimage to go, so it is seen to appear.
+     */
+    private void start_panel (PanelWindow panel) {
+        unowned var afterimage = Afterimage.get_default ();
+        if (afterimage != null && afterimage.covers_screen () && panel.anchor != PanelAnchor.TOP) {
+            afterimage.start_after_frame (panel);
+            return;
+        }
+
+        panel.animate_start ();
     }
 
     /**
