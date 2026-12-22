@@ -252,6 +252,8 @@ namespace Gala {
             display.add_keybinding ("cycle-workspaces-previous", keybinding_settings, NONE, handle_cycle_workspaces);
             display.add_keybinding ("panel-main-menu", keybinding_settings, IGNORE_AUTOREPEAT, handle_applications_menu);
             display.add_keybinding ("terminal", keybinding_settings, IGNORE_AUTOREPEAT, () => launch_action (ActionKeys.TERMINAL_ACTION));
+            // Oculus Desktop: the coding agent (oculus-agent), in a terminal
+            display.add_keybinding ("ai-agent", keybinding_settings, IGNORE_AUTOREPEAT, launch_ai_agent);
 
             // NON_MASKABLE: games that grab the keyboard must not be able to swallow this one
             display.add_keybinding ("minimize-all", keybinding_settings, IGNORE_AUTOREPEAT | NON_MASKABLE, toggle_minimize_all_windows);
@@ -421,6 +423,20 @@ namespace Gala {
                 if (action != null) {
                     Process.spawn_command_line_async (action);
                 }
+            } catch (Error e) {
+                warning (e.message);
+            }
+        }
+
+        private void launch_ai_agent () {
+            var agent = new DesktopAppInfo ("com.oculusdesktop.agent.desktop");
+            if (agent == null) {
+                warning ("The coding agent launcher is not installed");
+                return;
+            }
+
+            try {
+                agent.launch (null, null);
             } catch (Error e) {
                 warning (e.message);
             }

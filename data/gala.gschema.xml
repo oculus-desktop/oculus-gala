@@ -211,6 +211,10 @@
       <default><![CDATA[['<Super>t']]]></default>
       <summary>Open Terminal</summary>
     </key>
+    <key type="as" name="ai-agent">
+      <default><![CDATA[['<Super><Shift>a']]]></default>
+      <summary>Open the coding agent (Oculus Desktop)</summary>
+    </key>
     <key name="screenshot" type="as">
       <default><![CDATA[['Print']]]></default>
       <summary>Take a screenshot</summary>
