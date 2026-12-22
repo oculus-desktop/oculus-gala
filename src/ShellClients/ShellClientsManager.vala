@@ -178,6 +178,15 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     }
 
     private void on_panel_ready (Meta.WindowActor actor) {
+        // The afterimage shows the top panel only, so it need not wait for the dock, which is the slow one to map
+        unowned var afterimage = Afterimage.get_default ();
+        var panel = panel_windows[actor.meta_window];
+        if (starting_panels > 0 && panel != null && panel.anchor == PanelAnchor.TOP &&
+            afterimage != null && afterimage.covers_screen ()) {
+            panel.animate_start ();
+            afterimage.panels_started ();
+        }
+
         if (starting_panels == 0) {
             start_panel (panel_windows[actor.meta_window]);
             Afterimage.get_default ()?.panels_started ();

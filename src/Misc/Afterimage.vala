@@ -13,11 +13,15 @@ public class Gala.Afterimage : GLib.Object {
     private const string DIRECTORY = "/run/oculus-afterimage";
     private const string SOCKET = "/run/oculus-afterimage/hold.sock";
     private const uint UNBLUR_MS = 300;
+    private const uint FADE_OUT_MS = 550;
     // Safety: a panel that never shows must not leave a frozen picture on the screen
     private const uint TIMEOUT_SECONDS = 8;
     // The panel slides in behind the frame; let it finish before the frame goes
-    private const uint SETTLE_MS = 450;
+    private const uint SETTLE_MS = 150;
     private const uint FADE_MS = 250;
+    private const int SPINNER_SIZE = 40;
+    // A login that is quick should not flash a spinner
+    private const uint SPINNER_DELAY_MS = 350;
 
     private static Afterimage? instance;
 
@@ -73,8 +77,17 @@ public class Gala.Afterimage : GLib.Object {
             return false;
         }
 
-        lock_screen.window_group.visible = false;
+        // The login window fades away (the greeter fades its own widgets at the same time)
+        var group = lock_screen.window_group;
+        group.save_easing_state ();
+        group.set_easing_duration (FADE_OUT_MS);
+        group.set_easing_mode (Clutter.AnimationMode.EASE_OUT_QUAD);
+        group.opacity = 0;
+        group.restore_easing_state ();
+        // The wallpaper comes into focus while the window fades
         yield unblur ();
+        yield wait (FADE_OUT_MS > UNBLUR_MS ? FADE_OUT_MS - UNBLUR_MS + 20 : 20);
+        group.visible = false;
         // One more frame, so what was just drawn is what is captured
         yield wait (50);
 
@@ -111,6 +124,21 @@ public class Gala.Afterimage : GLib.Object {
         } catch (Error e) {
             // nothing to remove
         }
+    }
+
+    /**
+     * Called by the greeter once the session has been started. greetd starts the session only when the greeter's
+     * compositor has exited, and waits 5 seconds for it to do so before it kills it.
+     */
+    public void finish_greeter () throws DBusError, IOError {
+        if (!SessionSettings.is_greeter ()) {
+            return;
+        }
+
+        Timeout.add (30, () => {
+            wm.get_display ().get_context ().terminate ();
+            return Source.REMOVE;
+        });
     }
 
     private async void wait (uint milliseconds) {
@@ -238,10 +266,13 @@ public class Gala.Afterimage : GLib.Object {
             return;
         }
 
+        add_spinner (display);
+
         // Above everything: the shell windows, the dock and the panel are all drawn behind it
         wm.stage.add_child (overlay);
         wm.stage.set_child_above_sibling (overlay, null);
         showing = true;
+        message ("Showing the afterimage");
         timeout_id = Timeout.add_seconds (TIMEOUT_SECONDS, () => {
             timeout_id = 0;
             finish ();
@@ -250,6 +281,53 @@ public class Gala.Afterimage : GLib.Object {
 
         // The helper may let go of the console now: our own frame is what is on screen
         release.begin ();
+    }
+
+    /** Where the login card was: something moves while the session starts, but only if it takes a moment */
+    private void add_spinner (Meta.Display display) {
+        var rect = display.get_monitor_geometry (display.get_primary_monitor ());
+        var spinner = new Spinner () { opacity = 0 };
+        spinner.set_size (SPINNER_SIZE, SPINNER_SIZE);
+        spinner.set_position (rect.x + (rect.width - SPINNER_SIZE) / 2, rect.y + (rect.height - SPINNER_SIZE) / 2);
+        spinner.set_pivot_point (0.5f, 0.5f);
+        overlay.add_child (spinner);
+
+        var turn = new Clutter.PropertyTransition ("rotation-angle-z") { duration = 900, repeat_count = -1 };
+        turn.set_from_value (0.0);
+        turn.set_to_value (360.0);
+        turn.progress_mode = Clutter.AnimationMode.LINEAR;
+        spinner.add_transition ("turn", turn);
+
+        Timeout.add (SPINNER_DELAY_MS, () => {
+            if (overlay != null) {
+                spinner.save_easing_state ();
+                spinner.set_easing_duration (200);
+                spinner.opacity = 255;
+                spinner.restore_easing_state ();
+            }
+
+            return Source.REMOVE;
+        });
+    }
+
+    private class Spinner : CanvasActor {
+        protected override void draw (Cairo.Context cr, int width, int height) {
+            cr.set_operator (Cairo.Operator.CLEAR);
+            cr.paint ();
+            cr.set_operator (Cairo.Operator.OVER);
+            cr.set_line_cap (Cairo.LineCap.ROUND);
+            var radius = double.min (width, height) / 2 - 4;
+
+            // A faint ring and a bright arc on it
+            cr.set_line_width (3);
+            cr.set_source_rgba (1, 1, 1, 0.25);
+            cr.arc (width / 2.0, height / 2.0, radius, 0, 2 * Math.PI);
+            cr.stroke ();
+
+            cr.set_source_rgba (1, 1, 1, 0.95);
+            cr.arc (width / 2.0, height / 2.0, radius, -Math.PI / 2, 0);
+            cr.stroke ();
+        }
     }
 
     private async void release () {
@@ -278,6 +356,7 @@ public class Gala.Afterimage : GLib.Object {
         }
 
         panels_ready = true;
+        message ("Panels started, the afterimage goes in %u ms", SETTLE_MS);
         Timeout.add (SETTLE_MS, () => {
             fade ();
             return Source.REMOVE;
@@ -318,6 +397,7 @@ public class Gala.Afterimage : GLib.Object {
             overlay = null;
         }
 
+        message ("The afterimage is gone");
         // Tells wingpanel to slide in the rest of the indicators
         showing = false;
         foreach (unowned var panel in waiting_panels) {
