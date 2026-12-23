@@ -226,6 +226,7 @@ namespace Gala {
 
             lock_screen_manager = new LockScreenManager (layout_manager.lock_screen);
             Afterimage.init (this, layout_manager.lock_screen);
+            ShutdownFade.init (display, stage);
 
             screensaver = new ScreenSaverManager (layout_manager.session_locker);
 

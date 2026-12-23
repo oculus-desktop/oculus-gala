@@ -47,6 +47,7 @@ gala_bin_base_sources = files(
     'Misc/Afterimage.vala',
     'Misc/ScreenshotManager.vala',
     'Misc/SessionManager.vala',
+    'Misc/ShutdownFade.vala',
     'Misc/WindowAttentionTracker.vala',
     'Misc/WindowDragProvider.vala',
     'Misc/WindowListener.vala',

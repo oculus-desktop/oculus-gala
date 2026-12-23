@@ -7,6 +7,9 @@
  * has oculus-afterimage paint it into the framebuffer, which the kernel puts back when this compositor exits.
  * In the user's compositor, the same frame is shown on top of everything while the shell starts, then fades away and
  * the dock and the rest of the indicators come in.
+ *
+ * At boot the greeter's compositor does the same with what the boot splash showed: oculus-afterimage keeps a copy
+ * of it, which is on top from the first frame and fades away when the login window is there.
  */
 [DBus (name = "com.oculusdesktop.gala.Afterimage")]
 public class Gala.Afterimage : GLib.Object {
@@ -19,6 +22,9 @@ public class Gala.Afterimage : GLib.Object {
     // The panel slides in behind the frame; let it finish before the frame goes
     private const uint SETTLE_MS = 150;
     private const uint FADE_MS = 250;
+    // The greeter's window is mapped before its contents fade in: the two fades cross
+    private const uint BOOT_SETTLE_MS = 250;
+    private const uint BOOT_FADE_MS = 450;
     private const int SPINNER_SIZE = 40;
     // A login that is quick should not flash a spinner
     private const uint SPINNER_DELAY_MS = 350;
@@ -37,6 +43,7 @@ public class Gala.Afterimage : GLib.Object {
     private Clutter.Actor? overlay = null;
     private uint timeout_id = 0;
     private bool panels_ready = false;
+    private bool on_splash = false;
     private SList<PanelWindow> waiting_panels = new SList<PanelWindow> ();
 
     [DBus (visible = false)]
@@ -56,7 +63,8 @@ public class Gala.Afterimage : GLib.Object {
             (connection, name) => warning ("Lost the name %s", name)
         );
 
-        if (!SessionSettings.is_greeter ()) {
+        // The first compositor of a boot is the greeter's, or the first-boot setup session's
+        if (!instance.show_splash () && !SessionSettings.is_greeter ()) {
             instance.show_frame ();
         }
     }
@@ -224,6 +232,127 @@ public class Gala.Afterimage : GLib.Object {
         return false;
     }
 
+    // --- at boot --------------------------------------------------------------------------------------------------
+
+    /**
+     * Puts the copy of the boot splash on each monitor of its size, and tells oculus-afterimage to end the splash once
+     * a frame of this compositor's own is on the screen. Returns whether there was a splash to show.
+     */
+    private bool show_splash () {
+        var display = wm.get_display ();
+        var actors = new Clutter.Actor () { reactive = false };
+        string[] paths = {};
+        try {
+            var dir = Dir.open (DIRECTORY);
+            string? name;
+            while ((name = dir.read_name ()) != null) {
+                if (name.has_prefix ("boot-") && name.has_suffix (".png")) {
+                    paths += Path.build_filename (DIRECTORY, name);
+                }
+            }
+        } catch (Error e) {
+            // nothing was kept: there was no splash, or no helper
+        }
+
+        var taken = new bool[display.get_n_monitors ()];
+        foreach (unowned var path in paths) {
+            try {
+                var pixbuf = new Gdk.Pixbuf.from_file (path);
+                for (var monitor = 0; monitor < taken.length; monitor++) {
+                    var rect = display.get_monitor_geometry (monitor);
+                    var scale = display.get_monitor_scale (monitor);
+                    // A turned or scaled-down picture would jump; the plain fade is better than that
+                    if (taken[monitor] || pixbuf.width != (int) Math.round (rect.width * scale)
+                        || pixbuf.height != (int) Math.round (rect.height * scale)) {
+                        continue;
+                    }
+
+                    var frame = FrameActor.create (display, pixbuf);
+                    frame.set_position (rect.x, rect.y);
+                    frame.set_size (rect.width, rect.height);
+                    actors.add_child (frame);
+                    taken[monitor] = true;
+                    break;
+                }
+            } catch (Error e) {
+                warning ("Cannot show the splash %s: %s", path, e.message);
+            }
+
+            FileUtils.unlink (path);
+        }
+
+        if (actors.get_n_children () > 0) {
+            overlay = actors;
+            wm.stage.add_child (overlay);
+            wm.stage.set_child_above_sibling (overlay, null);
+            message ("Showing the boot splash");
+            on_splash = true;
+            timeout_id = Timeout.add_seconds (TIMEOUT_SECONDS, () => {
+                timeout_id = 0;
+                finish ();
+                return Source.REMOVE;
+            });
+
+            display.window_created.connect (watch_for_login_window);
+        }
+
+        if (paths.length > 0 || SessionSettings.is_greeter ()) {
+            ulong presented = 0;
+            presented = wm.stage.after_paint.connect (() => {
+                wm.stage.disconnect (presented);
+                splash_done.begin ();
+            });
+        }
+
+        return overlay != null;
+    }
+
+    private void watch_for_login_window (Meta.Display display, Meta.Window window) {
+        // A window just created has no actor yet, so wait for the window itself
+        window.shown.connect ((shown) => {
+            // First boot shows an ordinary window (Initial Setup); the greeter says so itself (login_window_ready)
+            if (shown.window_type == Meta.WindowType.NORMAL) {
+                leave_splash ();
+            }
+        });
+    }
+
+    /** The login screen's window in the middle exists; the boot splash gives way to it once it is shown */
+    [DBus (visible = false)]
+    public void login_window_ready (Meta.Window window) {
+        window.shown.connect (() => leave_splash ());
+        if (window.mapped) {
+            leave_splash ();
+        }
+    }
+
+    private void leave_splash () {
+        // Also reached by the lock screen's greeter inside a session, where there is no splash to leave
+        if (!on_splash || overlay == null) {
+            return;
+        }
+
+        on_splash = false;
+        wm.get_display ().window_created.disconnect (watch_for_login_window);
+        Timeout.add (BOOT_SETTLE_MS, () => {
+            fade (BOOT_FADE_MS);
+            return Source.REMOVE;
+        });
+    }
+
+    private async void splash_done () {
+        // Painted is not yet presented
+        yield wait (100);
+        try {
+            var client = new SocketClient () { timeout = 5 };
+            var connection = yield client.connect_async (new UnixSocketAddress (SOCKET));
+            yield connection.output_stream.write_all_async ("shown\n".data, Priority.DEFAULT, null, null);
+        } catch (Error e) {
+            // The splash ends by itself after a while
+            warning ("Cannot reach the frame holder: %s", e.message);
+        }
+    }
+
     // --- session side ---------------------------------------------------------------------------------------------
 
     private void show_frame () {
@@ -358,7 +487,7 @@ public class Gala.Afterimage : GLib.Object {
         panels_ready = true;
         message ("Panels started, the afterimage goes in %u ms", SETTLE_MS);
         Timeout.add (SETTLE_MS, () => {
-            fade ();
+            fade (FADE_MS);
             return Source.REMOVE;
         });
     }
@@ -369,24 +498,26 @@ public class Gala.Afterimage : GLib.Object {
         waiting_panels.append (panel);
     }
 
-    private void fade () {
+    private void fade (uint duration) {
         if (overlay == null) {
             finish ();
             return;
         }
 
         overlay.save_easing_state ();
-        overlay.set_easing_duration (FADE_MS);
+        overlay.set_easing_duration (duration);
         overlay.set_easing_mode (Clutter.AnimationMode.EASE_OUT_QUAD);
         overlay.opacity = 0;
         overlay.restore_easing_state ();
-        Timeout.add (FADE_MS + 20, () => {
+        Timeout.add (duration + 20, () => {
             finish ();
             return Source.REMOVE;
         });
     }
 
     private void finish () {
+        on_splash = false;
+
         if (timeout_id != 0) {
             Source.remove (timeout_id);
             timeout_id = 0;
@@ -443,7 +574,12 @@ private class Gala.FrameActor : Clutter.Actor {
 
     public override void paint_node (Clutter.PaintNode node, Clutter.PaintContext paint_context) {
         var box = get_allocation_box ();
-        var pipeline_node = new Clutter.PipelineNode (pipeline);
+        // Painted by hand, so the actor's opacity (every fade out) has to be applied by hand too; premultiplied alpha
+        var opacity = get_paint_opacity ();
+        var faded = pipeline.copy ();
+        faded.set_color ({ opacity, opacity, opacity, opacity });
+
+        var pipeline_node = new Clutter.PipelineNode (faded);
         node.add_child (pipeline_node);
         pipeline_node.add_rectangle ({ 0.0f, 0.0f, box.get_width (), box.get_height () });
     }

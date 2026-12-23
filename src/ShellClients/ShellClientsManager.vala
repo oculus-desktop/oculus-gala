@@ -391,6 +391,8 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         if (window.mapped) {
             window.focus (window.display.get_current_time ());
         }
+
+        Afterimage.get_default ()?.login_window_ready (window);
     }
 
     public void make_osk_window (Meta.Window window) requires (osk_window == null) {
