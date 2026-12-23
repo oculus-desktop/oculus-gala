@@ -429,6 +429,13 @@ namespace Gala {
         }
 
         private void launch_ai_agent () {
+            // AI is one per-user switch (Settings, AI): with it off the shortcut does nothing, and says nothing
+            var schemas = SettingsSchemaSource.get_default ();
+            if (schemas != null && schemas.lookup ("com.oculusdesktop.ai", true) != null
+                && !new GLib.Settings ("com.oculusdesktop.ai").get_boolean ("enabled")) {
+                return;
+            }
+
             var agent = new DesktopAppInfo ("com.oculusdesktop.agent.desktop");
             if (agent == null) {
                 warning ("The coding agent launcher is not installed");
