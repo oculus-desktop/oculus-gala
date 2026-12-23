@@ -342,8 +342,7 @@ namespace Gala {
             }
 
             // A Wine program that maximizes itself without a frame is a game (or its launcher) in "windowed fullscreen"
-            unowned var wm_class = window.get_wm_class ();
-            return is_game || (is_x11 && wm_class != null && wm_class.down ().has_suffix (".exe"));
+            return is_game || WineIcon.is_wine_window (window);
         }
 
         public static int calculate_button_size (float monitor_scale) {

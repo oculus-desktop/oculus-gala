@@ -1432,6 +1432,8 @@ namespace Gala {
             actor.remove_all_transitions ();
             actor.opacity = 255U;
             actor.set_scale (1.0, 1.0);
+            // A size change that is cut off would otherwise leave the window drawn away from where it takes input
+            actor.set_translation (0.0f, 0.0f, 0.0f);
             actor.rotation_angle_x = 0.0;
             actor.set_pivot_point (0.0f, 0.0f);
 

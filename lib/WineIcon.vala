@@ -29,14 +29,38 @@ public class Gala.WineIcon : Object {
         uint32 raw_pointer;
     }
 
-    /** Whether the window looks like one of a Windows program (Wine names the class after the .exe). */
+    private const string PROTON_CLASS_PREFIX = "steam_app_";
+
+    /**
+     * Whether the window looks like one of a Windows program: Wine names the class after the .exe, Proton after
+     * the game it was started as.
+     */
     public static bool is_wine_window (Meta.Window window) {
         if (window.get_client_type () != Meta.WindowClientType.X11) {
             return false;
         }
 
         unowned var wm_class = window.get_wm_class ();
-        return wm_class != null && wm_class.down ().has_suffix (".exe");
+        return wm_class != null && (wm_class.down ().has_suffix (".exe") || proton_id (wm_class) != null);
+    }
+
+    /**
+     * The id in the class of a game that Proton runs for a launcher other than Steam, such as "wowf" in
+     * steam_app_wowf. A number is a game of Steam's own, which stays with Steam unless it has a desktop file.
+     */
+    private static string? proton_id (string wm_class) {
+        if (!wm_class.has_prefix (PROTON_CLASS_PREFIX)) {
+            return null;
+        }
+
+        var id = wm_class.substring (PROTON_CLASS_PREFIX.length);
+        for (int i = 0; i < id.length; i++) {
+            if (!id[i].isdigit ()) {
+                return id;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -121,6 +145,28 @@ public class Gala.WineIcon : Object {
         return false;
     }
 
+    private static bool is_started_as (int pid, string id) {
+        string environ;
+        size_t length;
+        try {
+            FileUtils.get_contents ("/proc/%d/environ".printf (pid), out environ, out length);
+        } catch (FileError e) {
+            return false;
+        }
+
+        var offset = 0;
+        while (offset < (int) length) {
+            var entry = (string) ((uint8*) environ + offset);
+            if (entry == "SteamAppId=" + id || entry == "GAMEID=umu-" + id) {
+                return true;
+            }
+
+            offset += entry.length + 1;
+        }
+
+        return false;
+    }
+
     private static string? exe_of_process (int pid, string wm_class) {
         if (pid <= 1) {
             return null;
@@ -141,7 +187,9 @@ public class Gala.WineIcon : Object {
         }
 
         var windows_name = arg.substring (arg.last_index_of_char ('\\') + 1);
-        if (windows_name.down () != wm_class.down ()) {
+        var id = proton_id (wm_class);
+        // A Proton class does not name the program, so the process has to have been started as that game
+        if (id == null ? windows_name.down () != wm_class.down () : !is_started_as (pid, id)) {
             return null;
         }
 
