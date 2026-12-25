@@ -59,6 +59,10 @@ void assert_sane (TileLayout layout) {
     }
 }
 
+/** assert_cmpint () takes 32-bit integers only. */
+[CCode (cname = "g_assert_cmpint", cheader_filename = "glib.h")]
+extern void assert_cmpint64 (int64 n1, CompareOperator cmp, int64 n2);
+
 /** With no gap and no minimum sizes the windows cover the area exactly: not one pixel is lost. */
 void assert_covers (TileLayout layout) {
     int64 total = 0;
@@ -67,7 +71,7 @@ void assert_covers (TileLayout layout) {
             total += (int64) p.rect.width * p.rect.height;
         }
     }
-    assert_cmpint ((int) total, CompareOperator.EQ, layout.area.width * layout.area.height);
+    assert_cmpint64 (total, CompareOperator.EQ, (int64) layout.area.width * layout.area.height);
 }
 
 void test_single_window_fills_area () {
