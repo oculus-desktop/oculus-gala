@@ -6,7 +6,7 @@ vrr_planner_test = executable(
     'com.oculusdesktop.gala.vrr-planner-test',
     'VrrPlannerTest.vala',
     vrr_planner_copy,
-    dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), dependency('gee-0.8')],
+    dependencies: [dependency('glib-2.0'), dependency('gobject-2.0'), dependency('gio-2.0'), dependency('gee-0.8')],
     install: false,
 )
 

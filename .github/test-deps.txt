@@ -1,0 +1,5 @@
+# mutter_dbusrunner.py, which runs the tests that need a headless compositor, and what it imports
+mutter-tests
+python3-dbus
+python3-dbusmock
+python3-gobject

@@ -1,4 +1,5 @@
 lib_tests = [
+    'ColorTest',
     'CustomCoglVapiTest',
     'GestureControllerTest',
     'PropertyTargetTest',
@@ -22,6 +23,7 @@ lib_test_executable = executable(
     lib_test_sources,
     gala_lib_sources,
     dependencies: gala_base_dep,
+    include_directories: include_directories('../../lib'),
     install: false,
 )
 
