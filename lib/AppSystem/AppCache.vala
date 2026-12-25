@@ -43,11 +43,11 @@ public class Gala.AppCache : GLib.Object {
         }
 
         queued_update_id = GLib.Timeout.add_seconds (DEFAULT_TIMEOUT_SECONDS, () => {
+            // Forgotten now, not when the cache is rebuilt: a change in between must not remove a source that is gone
+            queued_update_id = 0;
             rebuild_cache.begin ((obj, res) => {
                 rebuild_cache.end (res);
                 changed ();
-
-                queued_update_id = 0;
             });
 
             return GLib.Source.REMOVE;
