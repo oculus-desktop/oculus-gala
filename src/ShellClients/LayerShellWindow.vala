@@ -39,6 +39,7 @@ public class Gala.LayerShellWindow : Object {
     private uint exclusive_edge = 0;
     private uint keyboard_interactivity = 0;
     private bool has_group = false;
+    private bool focus_wanted = false;
 
     public LayerShellWindow (WindowManagerGala wm, Meta.Window window) {
         Object (wm: wm, window: window);
@@ -51,6 +52,7 @@ public class Gala.LayerShellWindow : Object {
         window.size_changed.connect (update_strut);
         window.position_changed.connect (update_strut);
         window.shown.connect (on_shown);
+        window.size_changed.connect (on_size_changed);
 
         update ();
     }
@@ -102,7 +104,21 @@ public class Gala.LayerShellWindow : Object {
         update_strut ();
     }
 
+    private void on_size_changed () {
+        if (focus_wanted && keyboard_interactivity == KEYBOARD_EXCLUSIVE) {
+            focus ();
+        }
+    }
+
     private void focus () {
+        // Mutter divides by the area of the window when it gives it the focus while a popover is open, and a
+        // surface has no size before its first buffer. Focus it once it has one.
+        var frame = window.get_frame_rect ();
+        focus_wanted = frame.width <= 0 || frame.height <= 0;
+        if (focus_wanted) {
+            return;
+        }
+
         if (window.mapped || window.showing_on_its_workspace ()) {
             window.focus (window.display.get_current_time ());
         }
