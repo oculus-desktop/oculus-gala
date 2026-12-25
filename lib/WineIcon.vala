@@ -167,7 +167,7 @@ public class Gala.WineIcon : Object {
         return false;
     }
 
-    private static string? exe_of_process (int pid, string wm_class) {
+    internal static string? exe_of_process (int pid, string wm_class) {
         if (pid <= 1) {
             return null;
         }
@@ -289,7 +289,7 @@ public class Gala.WineIcon : Object {
 
     // --- The resources of a PE file (the format of .exe) ---
 
-    private static Bytes? read_icon_png (string exe) {
+    internal static Bytes? read_icon_png (string exe) {
         var file = FileStream.open (exe, "rb");
         if (file == null) {
             return null;

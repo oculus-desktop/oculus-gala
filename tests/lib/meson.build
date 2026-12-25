@@ -1,11 +1,14 @@
 lib_tests = [
+    'BufferSurfaceTest',
     'ColorTest',
     'CustomCoglVapiTest',
+    'GameModeTest',
     'GestureControllerTest',
     'PropertyTargetTest',
     'SetupTest',
     'SwipeTriggerTest',
     'TransitionBuilderTest',
+    'WineIconTest',
 ]
 
 lib_test_sources = []

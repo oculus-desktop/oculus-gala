@@ -683,7 +683,9 @@ namespace Gala {
 
         private void handle_move_to_workspace_end (Meta.Display display, Meta.Window? window,
             Clutter.KeyEvent? event, Meta.KeyBinding binding) {
-            if (window == null) {
+            // Mutter passes a window to per-window keybindings only, which the ones added by gala are not
+            unowned var moved = window ?? display.focus_window;
+            if (moved == null) {
                 return;
             }
 
@@ -691,8 +693,8 @@ namespace Gala {
             unowned Meta.WorkspaceManager manager = display.get_workspace_manager ();
             var index = (binding.get_name () == "move-to-workspace-first" ? 0 : manager.get_n_workspaces () - 1);
             unowned var workspace = manager.get_workspace_by_index (index);
-            window.change_workspace (workspace);
-            workspace.activate_with_focus (window, timestamp);
+            moved.change_workspace (workspace);
+            workspace.activate_with_focus (moved, timestamp);
         }
 
         private void handle_switch_to_workspace (Meta.Display display, Meta.Window? window,

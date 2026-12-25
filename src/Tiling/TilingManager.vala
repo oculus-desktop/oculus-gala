@@ -652,8 +652,8 @@ public class Gala.Tiling.TilingManager : Object {
         var gone = new Gee.ArrayList<Meta.Workspace> ();
         var manager = display.get_workspace_manager ();
         foreach (var workspace in states.keys) {
-            if (workspace.index () < 0 || workspace.index () >= manager.get_n_workspaces ()
-                || manager.get_workspace_by_index (workspace.index ()) != workspace) {
+            // A removed workspace cannot be asked for its index
+            if (manager.get_workspaces ().index (workspace) < 0) {
                 gone.add (workspace);
             }
         }

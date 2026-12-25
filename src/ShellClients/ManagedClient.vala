@@ -14,7 +14,7 @@ public class Gala.ManagedClient : Object {
 
     public Meta.Display display { private get; construct; }
     public string[] args { private get; construct; }
-    public bool restart { private get; private set; default = true; }
+    private bool restart = true;
 
     private Meta.WaylandClient? wayland_client;
     private Subprocess? subprocess;

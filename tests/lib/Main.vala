@@ -12,6 +12,9 @@ namespace Gala {
         TestRunner.register_test (typeof (SetupTest));
         TestRunner.register_test (typeof (SwipeTriggerTest));
         TestRunner.register_test (typeof (TransitionBuilderTest));
+        TestRunner.register_test (typeof (BufferSurfaceTest));
+        TestRunner.register_test (typeof (GameModeTest));
+        TestRunner.register_test (typeof (WineIconTest));
         return TestRunner.run (args);
     }
 }

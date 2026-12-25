@@ -47,6 +47,13 @@ public abstract class Gala.MutterTestCase : Gala.TestCase {
     /** How many 1280x720 virtual monitors the compositor has, side by side. The context is made once per process. */
     protected virtual uint monitor_count { get { return 1; } }
 
+    /** The window manager plugin the compositor loads; the default one does nothing but complete effects. */
+    protected virtual Type plugin_type { get { return typeof (MockPlugin); } }
+
+    /** Called once per process, straight after the compositor started. */
+    protected virtual void compositor_started () {
+    }
+
     /*
      * Vala doesn't have async delegates so this has to match the signature of
      * an async test method. Then we can just cast the test method to this.
@@ -90,7 +97,7 @@ public abstract class Gala.MutterTestCase : Gala.TestCase {
                 assert_no_error (e);
             }
 
-            context.set_plugin_gtype (typeof (MockPlugin));
+            context.set_plugin_gtype (plugin_type);
 
             try {
                 context.setup ();
@@ -103,6 +110,8 @@ public abstract class Gala.MutterTestCase : Gala.TestCase {
             } catch (Error e) {
                 assert_no_error (e);
             }
+
+            compositor_started ();
         }
 
         main_loop = new MainLoop (null, false);
