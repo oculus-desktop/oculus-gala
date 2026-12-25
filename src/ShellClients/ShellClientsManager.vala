@@ -39,6 +39,7 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     private GLib.HashTable<Meta.Window, MonitorLabelWindow> monitor_label_windows = new GLib.HashTable<Meta.Window, MonitorLabelWindow> (null, null);
     private GLib.HashTable<Meta.Window, DesktopWindow> desktop_windows = new GLib.HashTable<Meta.Window, DesktopWindow> (null, null);
     private LayerShellApproval layer_shell_approval = new LayerShellApproval ();
+    private GLib.HashTable<Meta.Window, PanelAttachment> panel_attachments = new GLib.HashTable<Meta.Window, PanelAttachment> (null, null);
     private GLib.HashTable<Meta.Window, LayerShellWindow> layer_shell_windows = new GLib.HashTable<Meta.Window, LayerShellWindow> (null, null);
     private IBusCandidateWindow? ibus_candidate_window = null;
     private ManagedClient? lock_client = null;
@@ -174,13 +175,17 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         InternalUtils.wait_for_window_actor_visible (window, on_panel_ready);
 
         // connect_after so we make sure the PanelWindow can destroy its barriers and struts
-        window.unmanaging.connect_after ((_window) => panel_windows.remove (_window));
+        window.unmanaging.connect_after ((_window) => {
+            panel_windows.remove (_window);
+            update_panel_attachments ();
+        });
     }
 
     private void on_panel_ready (Meta.WindowActor actor) {
         // The afterimage shows the top panel only, so it need not wait for the dock, which is the slow one to map
         unowned var afterimage = Afterimage.get_default ();
         var panel = panel_windows[actor.meta_window];
+        update_panel_attachments ();
         if (starting_panels > 0 && panel != null && panel.anchor == PanelAnchor.TOP &&
             afterimage != null && afterimage.covers_screen ()) {
             panel.animate_start ();
@@ -265,6 +270,47 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
     public void request_layer_visible_in_multitasking_view (Meta.Window window) {
         if (ensure_layer_panel (window)) {
             panel_windows[window].request_visible_in_multitasking_view ();
+        }
+    }
+
+    /** Makes a layer surface of another client part of the top panel. See PanelAttachment. */
+    public void attach_to_panel (Meta.Window window) {
+        if (window in panel_attachments || window in panel_windows) {
+            return;
+        }
+
+        uint layer, anchor, exclusive_edge, keyboard_interactivity;
+        int exclusive_zone;
+        if (!get_layer_shell_info (window, out layer, out anchor, out exclusive_zone, out exclusive_edge, out keyboard_interactivity)) {
+            warning ("Tried to attach a surface to the panel that is not a layer surface.");
+            return;
+        }
+
+        panel_attachments[window] = new PanelAttachment (window);
+
+        window.unmanaging.connect ((_window) => {
+            var attachment = panel_attachments[_window];
+            if (attachment != null) {
+                attachment.release ();
+                panel_attachments.remove (_window);
+            }
+        });
+        window.position_changed.connect (update_panel_attachments);
+
+        update_panel_attachments ();
+    }
+
+    private void update_panel_attachments () {
+        foreach (var attachment in panel_attachments.get_values ()) {
+            Meta.WindowActor? panel_actor = null;
+            foreach (var panel in panel_windows.get_values ()) {
+                if (panel.anchor == PanelAnchor.TOP && panel.window.get_monitor () == attachment.window.get_monitor ()) {
+                    panel_actor = (Meta.WindowActor?) panel.window.get_compositor_private ();
+                    break;
+                }
+            }
+
+            attachment.set_panel (panel_actor);
         }
     }
 

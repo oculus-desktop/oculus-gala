@@ -108,4 +108,24 @@
       <description summary="remove the blur"/>
     </request>
   </interface>
+
+  <interface name="oculus_panel_attach_v1" version="1">
+    <description summary="surfaces that belong to the top panel">
+      A global of its own, not a request of oculus_desktop_shell_v1, so that a sandboxed client can be granted this
+      and nothing else (X-KDE-Wayland-Interfaces).
+    </description>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the object">Attached surfaces stay attached.</description>
+    </request>
+
+    <request name="attach">
+      <description summary="the surface belongs to the top panel">
+        Tell the shell that the surface is part of the top panel of its output, though another client draws it. The
+        shell keeps it above the panel, and hides and moves it with the panel. The client still places it with
+        wlr-layer-shell, and sends this once the surface is mapped. A surface that is not a layer surface is ignored.
+      </description>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+  </interface>
 </protocol>

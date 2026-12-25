@@ -8,6 +8,8 @@ namespace Gala {
     private static Oculus.DesktopShell.ShellInterface desktop_shell_interface;
     private static Oculus.DesktopShell.SurfaceExtrasInterface surface_extras_interface;
     private static Wl.Global desktop_shell_global;
+    private static Oculus.DesktopShell.PanelAttachInterface panel_attach_interface;
+    private static Wl.Global panel_attach_global;
 
     public void init_desktop_shell (Meta.Context context) {
         unowned Wl.Display? wl_disp = get_display_from_context (context);
@@ -36,6 +38,31 @@ namespace Gala {
             unowned var resource = client.create_resource (ref Oculus.DesktopShell.ShellInterface.iface, (int) version, id);
             resource.set_implementation (&desktop_shell_interface, null, (res) => {});
         });
+
+        init_panel_attach (wl_disp);
+    }
+
+    private static void init_panel_attach (Wl.Display wl_disp) {
+        panel_attach_interface = {
+            desktop_shell_destroy,
+            panel_attach_attach,
+        };
+
+        panel_attach_global = Wl.Global.create (wl_disp, ref Oculus.DesktopShell.PanelAttachInterface.iface, 1, (client, version, id) => {
+            unowned var resource = client.create_resource (ref Oculus.DesktopShell.PanelAttachInterface.iface, (int) version, id);
+            resource.set_implementation (&panel_attach_interface, null, (res) => {});
+        });
+    }
+
+    private static void panel_attach_attach (Wl.Client client, Wl.Resource resource, Wl.Resource surface_resource) {
+        unowned GLib.Object? wayland_surface = surface_resource.get_user_data<GLib.Object> ();
+        var window = new SurfaceExtras (wayland_surface).get_window ();
+        if (window == null) {
+            warning ("Surface tried to attach to the panel but has no window.");
+            return;
+        }
+
+        ShellClientsManager.get_instance ().attach_to_panel (window);
     }
 
     private static void desktop_shell_destroy (Wl.Client client, Wl.Resource resource) {

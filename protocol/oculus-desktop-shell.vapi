@@ -47,4 +47,15 @@ namespace Oculus.DesktopShell {
     public delegate void AddBlur (Wl.Client client, Wl.Resource resource, uint32 left, uint32 right, uint32 top, uint32 bottom, uint32 clip_radius);
     [CCode (has_target = false, has_typedef = false)]
     public delegate void RemoveBlur (Wl.Client client, Wl.Resource resource);
+
+    [CCode (cheader_filename = "oculus-desktop-shell-v1-server-protocol.h", cname = "struct oculus_panel_attach_v1_interface")]
+    public struct PanelAttachInterface {
+        [CCode (cheader_filename = "oculus-desktop-shell-v1-server-protocol.h", cname = "oculus_panel_attach_v1_interface")]
+        public static Wl.Interface iface;
+        public Destroy destroy;
+        public Attach attach;
+    }
+
+    [CCode (has_target = false, has_typedef = false)]
+    public delegate void Attach (Wl.Client client, Wl.Resource resource, Wl.Resource surface);
 }

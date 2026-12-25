@@ -78,6 +78,7 @@ gala_bin_base_sources = files(
     'ShellClients/OSKFocusTracker.vala',
     'ShellClients/OSKWindow.vala',
     'ShellClients/PanelTypes.vala',
+    'ShellClients/PanelAttachment.vala',
     'ShellClients/PanelWindow.vala',
     'ShellClients/PositionedWindow.vala',
     'ShellClients/ShellClientsManager.vala',
