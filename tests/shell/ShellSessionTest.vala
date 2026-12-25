@@ -171,6 +171,14 @@ public class Gala.ShellSessionTest : ShellTestCase {
         screensaver ("SetActive", new Variant ("(b)", false));
         assert_false (screensaver_active ());
 
+        // Input while the screen is still fading out brings up the greeter; the screen is locked all the same
+        screensaver ("Lock");
+        press ({ Clutter.Key.space });
+        wait_for (() => locker.in_greeter);
+        assert_true (screensaver_active ());
+        emit_system_signal (SESSION_PATH, "org.freedesktop.login1.Session", "Unlock");
+        wait_for (() => !locker.in_greeter);
+
         // An administrator can forbid locking
         new GLib.Settings ("org.gnome.desktop.lockdown").set_boolean ("disable-lock-screen", true);
         screensaver ("Lock");

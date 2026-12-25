@@ -245,6 +245,8 @@ public class Gala.SessionLocker : Clutter.Actor {
         if (is_locked && !in_greeter) {
             debug ("user became active, showing lock greeter");
             cancel_animation ();
+            // The input may have cut the fade out short, before the screensaver reported itself active
+            _set_active (true);
 
             // Get out of the way (and release the modal grab) so the lock screen and its greeter client are usable
             if (modal_proxy != null) {
