@@ -59,7 +59,7 @@ namespace Cogl {
 		public int get_rowstride ();
 		public int get_width ();
 #if HAS_MUTTER51
-		public unowned uint8? map (Cogl.BufferAccess access, Cogl.BufferMapHint hints) throws GLib.Error;
+		public unowned uint8* map (Cogl.BufferAccess access, Cogl.BufferMapHint hints) throws GLib.Error;
 		public void unmap ();
 		[CCode (has_construct_function = false)]
 		public Bitmap.with_malloc_buffer (Cogl.Context context, uint width, uint height, Cogl.PixelFormat format) throws GLib.Error;
