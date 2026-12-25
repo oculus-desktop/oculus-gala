@@ -1,6 +1,11 @@
 # The whole shell: the real window manager plugin inside a headless Mutter, with real client windows, virtual
 # input devices and the private session and system buses of the runner.
 shell_tests = [
+    'ShellGreeterTest',
+    'ShellOverviewTest',
+    'ShellScreenshotTest',
+    'ShellServicesTest',
+    'ShellSessionTest',
     'ShellStartTest',
     'ShellWindowManagerTest',
 ]

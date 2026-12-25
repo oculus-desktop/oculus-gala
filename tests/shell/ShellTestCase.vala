@@ -99,7 +99,19 @@ public abstract class Gala.ShellTestCase : WindowTestCase {
         watch_log ();
         start_services ();
 
+        // Never the machine's own: the shell deletes what it finds there
+        typeof (Afterimage).class_ref (); // which sets the defaults
+        var afterimage = Path.build_filename (root, "afterimage");
+        DirUtils.create (afterimage, 0700);
+        Afterimage.directory = afterimage;
+        Afterimage.socket = Path.build_filename (afterimage, "hold.sock");
+        before_compositor ();
+
         base.set_up ();
+    }
+
+    /** Called before each test, the first time before the shell starts. */
+    protected virtual void before_compositor () {
     }
 
     protected static FakeNotifications notifications;
@@ -154,6 +166,26 @@ public abstract class Gala.ShellTestCase : WindowTestCase {
         Gala.init_idle_notify (context);
     }
 
+    /** A signal from the mocked system services. */
+    protected static void emit_system_signal (string path, string interface_name, string name, Variant[] args = {}) {
+        try {
+            var signature = "";
+            var builder = new VariantBuilder (new VariantType ("av"));
+            foreach (unowned var arg in args) {
+                signature += arg.get_type_string ();
+                builder.add ("v", arg);
+            }
+
+            Bus.get_sync (BusType.SYSTEM).call_sync (
+                "org.freedesktop.login1", path, "org.freedesktop.DBus.Mock", "EmitSignal",
+                new Variant ("(sss@av)", interface_name, name, signature, builder.end ()), null,
+                DBusCallFlags.NONE, -1
+            );
+        } catch (Error e) {
+            assert_no_error (e);
+        }
+    }
+
     private static void make_private_dirs () {
         try {
             root = DirUtils.make_tmp ("gala-shell-test-XXXXXX");
@@ -176,10 +208,23 @@ public abstract class Gala.ShellTestCase : WindowTestCase {
         }
 
         assert_cmpint (DirUtils.create (Path.build_filename (root, "bin"), 0700), CompareOperator.EQ, 0);
+        // Only the applications a test installs, and those of the system
+        Environment.set_variable ("XDG_CURRENT_DESKTOP", "Test", true);
         Environment.set_variable ("PATH", Path.build_filename (root, "bin") + ":" + Environment.get_variable ("PATH"), true);
         Environment.unset_variable ("NOTIFY_SOCKET");
         // The session the mocked logind of the runner has
         Environment.set_variable ("XDG_SESSION_ID", "dummy", true);
+
+        var pictures = Path.build_filename (root, "Pictures");
+        assert_cmpint (DirUtils.create (pictures, 0700), CompareOperator.EQ, 0);
+        write_file (Path.build_filename (root, "config", "user-dirs.dirs"), "XDG_PICTURES_DIR=\"%s\"\n".printf (pictures));
+
+        // The default file manager and picture viewer
+        assert_cmpint (DirUtils.create (Path.build_filename (root, "data", "applications"), 0700), CompareOperator.EQ, 0);
+        fake_app ("test-files.desktop", "Test Files", "test-files", "inode/directory;");
+        fake_app ("test-photos.desktop", "Test Photos", "test-photos", "image/png;");
+        write_file (Path.build_filename (root, "config", "mimeapps.list"),
+            "[Default Applications]\ninode/directory=test-files.desktop\nimage/png=test-photos.desktop\n");
 
         // No panels or dock are started
         write_file (Path.build_filename (root, "config", "io.elementary.desktop.wm.shell"), "");
@@ -315,38 +360,48 @@ public abstract class Gala.ShellTestCase : WindowTestCase {
         return found[0];
     }
 
-    /** Calls a method over the session bus, as another program would, while the compositor keeps running. */
+    /** A method call on its way over the session bus. */
+    protected class PendingCall {
+        public bool done = false;
+        public Variant? reply = null;
+        public string? error_message = null;
+    }
+
+    /** Calls a method as another program would; the reply arrives while the main loop runs. */
+    protected PendingCall begin_call (string name, string path, string method, Variant? parameters = null) {
+        var pending = new PendingCall ();
+        var dot = method.last_index_of_char ('.');
+
+        try {
+            var connection = Bus.get_sync (BusType.SESSION);
+            connection.call.begin (
+                name, path, method.substring (0, dot), method.substring (dot + 1), parameters, null,
+                DBusCallFlags.NONE, 15000, null, (obj, res) => {
+                    try {
+                        pending.reply = connection.call.end (res);
+                    } catch (Error e) {
+                        pending.error_message = e.message;
+                    }
+
+                    pending.done = true;
+                });
+        } catch (Error e) {
+            assert_no_error (e);
+        }
+
+        return pending;
+    }
+
+    protected Variant finish_call (PendingCall pending, out string? error_message = null) {
+        wait_for (() => pending.done);
+        error_message = pending.error_message;
+        return pending.reply ?? new Variant ("()");
+    }
+
     protected Variant call (
         string name, string path, string method, Variant? parameters = null, out string? error_message = null
     ) {
-        Variant? reply = null;
-        string? message = null;
-        var done = false;
-        var dot = method.last_index_of_char ('.');
-
-        Bus.get.begin (BusType.SESSION, null, (obj, res) => {
-            try {
-                var connection = Bus.get.end (res);
-                connection.call.begin (
-                    name, path, method.substring (0, dot), method.substring (dot + 1), parameters, null,
-                    DBusCallFlags.NONE, 15000, null, (obj, res) => {
-                        try {
-                            reply = connection.call.end (res);
-                        } catch (Error e) {
-                            message = e.message;
-                        }
-
-                        done = true;
-                    });
-            } catch (Error e) {
-                message = e.message;
-                done = true;
-            }
-        });
-
-        wait_for (() => done);
-        error_message = message;
-        return reply ?? new Variant ("()");
+        return finish_call (begin_call (name, path, method, parameters), out error_message);
     }
 
     /** Waits for a name the shell takes on the session bus. */
@@ -370,6 +425,14 @@ public abstract class Gala.ShellTestCase : WindowTestCase {
         var path = Path.build_filename (root, "bin", name);
         write_file (path, "#!/bin/sh\necho \"$*\" >> '%s/%s.log'\n%s\n".printf (root, name, body));
         assert_cmpint (FileUtils.chmod (path, 0755), CompareOperator.EQ, 0);
+    }
+
+    /** An installed application whose program only records how it was started. */
+    protected static void fake_app (string desktop_id, string name, string program, string mime_types = "", string extra = "") {
+        fake_program (program);
+        write_file (Path.build_filename (root, "data", "applications", desktop_id),
+            "[Desktop Entry]\nType=Application\nName=%s\nExec=%s/bin/%s %%U\nMimeType=%s\n%s".printf (
+                name, root, program, mime_types, extra));
     }
 
     protected static string program_log (string name) {

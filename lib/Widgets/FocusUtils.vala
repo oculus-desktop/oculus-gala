@@ -28,10 +28,10 @@ public enum Gala.FocusDirection {
 }
 
 namespace Gala.FocusUtils {
-    public void filter_children_for_direction (Gee.List<Widget> children, Clutter.Actor focus_actor, FocusDirection direction) {
+    public void filter_children_for_direction (Gee.List<Widget> children, Clutter.Actor? focus_actor, FocusDirection direction) {
         Widget? focus_child = null;
         foreach (var child in children) {
-            if (focus_actor in child) {
+            if (focus_actor != null && focus_actor in child) {
                 focus_child = (Widget) child;
                 break;
             }

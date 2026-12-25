@@ -232,7 +232,10 @@ public class Gala.WindowStateSaver : GLib.Object {
     private static void save_all_windows_state () {
         foreach (unowned var windows in app_windows.get_values ()) {
             foreach (var window in windows) {
-                save_window_state (window);
+                // A window that has closed leaves its place empty
+                if (window != null) {
+                    save_window_state (window);
+                }
             }
         }
     }

@@ -5,6 +5,7 @@ lib_tests = [
     'GameModeTest',
     'GestureControllerTest',
     'PropertyTargetTest',
+    'SessionSettingsTest',
     'SetupTest',
     'SwipeTriggerTest',
     'TransitionBuilderTest',

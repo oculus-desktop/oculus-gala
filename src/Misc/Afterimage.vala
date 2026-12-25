@@ -13,8 +13,9 @@
  */
 [DBus (name = "com.oculusdesktop.gala.Afterimage")]
 public class Gala.Afterimage : GLib.Object {
-    private const string DIRECTORY = "/run/oculus-afterimage";
-    private const string SOCKET = "/run/oculus-afterimage/hold.sock";
+    // Only the tests put them anywhere else
+    internal static string directory = "/run/oculus-afterimage";
+    internal static string socket = "/run/oculus-afterimage/hold.sock";
     private const uint UNBLUR_MS = 300;
     private const uint FADE_OUT_MS = 550;
     // Safety: a panel that never shows must not leave a frozen picture on the screen
@@ -99,7 +100,7 @@ public class Gala.Afterimage : GLib.Object {
         // One more frame, so what was just drawn is what is captured
         yield wait (50);
 
-        DirUtils.create_with_parents (DIRECTORY, 0755);
+        DirUtils.create_with_parents (directory, 0755);
         var display = wm.get_display ();
         var written = 0;
         for (var i = 0; i < display.get_n_monitors (); i++) {
@@ -122,11 +123,11 @@ public class Gala.Afterimage : GLib.Object {
 
     private void remove_frames () {
         try {
-            var dir = Dir.open (DIRECTORY);
+            var dir = Dir.open (directory);
             string? name;
             while ((name = dir.read_name ()) != null) {
                 if (name.has_prefix ("frame-") || name.has_prefix (".frame-")) {
-                    FileUtils.unlink (Path.build_filename (DIRECTORY, name));
+                    FileUtils.unlink (Path.build_filename (directory, name));
                 }
             }
         } catch (Error e) {
@@ -201,8 +202,8 @@ public class Gala.Afterimage : GLib.Object {
         }
 
         var name = "frame-%dx%d.png".printf ((int) (rect.x * scale), (int) (rect.y * scale));
-        var temporary = Path.build_filename (DIRECTORY, "." + name);
-        var final = Path.build_filename (DIRECTORY, name);
+        var temporary = Path.build_filename (directory, "." + name);
+        var final = Path.build_filename (directory, name);
         if (image.write_to_png (temporary) != Cairo.Status.SUCCESS) {
             warning ("Cannot write %s", temporary);
             return false;
@@ -216,7 +217,7 @@ public class Gala.Afterimage : GLib.Object {
     private async bool hold () {
         try {
             var client = new SocketClient () { timeout = 5 };
-            var connection = yield client.connect_async (new UnixSocketAddress (SOCKET));
+            var connection = yield client.connect_async (new UnixSocketAddress (socket));
             yield connection.output_stream.write_all_async ("hold\n".data, Priority.DEFAULT, null, null);
             var reply = yield new DataInputStream (connection.input_stream).read_line_async ();
             if (reply == "ready") {
@@ -243,11 +244,11 @@ public class Gala.Afterimage : GLib.Object {
         var actors = new Clutter.Actor () { reactive = false };
         string[] paths = {};
         try {
-            var dir = Dir.open (DIRECTORY);
+            var dir = Dir.open (directory);
             string? name;
             while ((name = dir.read_name ()) != null) {
                 if (name.has_prefix ("boot-") && name.has_suffix (".png")) {
-                    paths += Path.build_filename (DIRECTORY, name);
+                    paths += Path.build_filename (directory, name);
                 }
             }
         } catch (Error e) {
@@ -345,7 +346,7 @@ public class Gala.Afterimage : GLib.Object {
         yield wait (100);
         try {
             var client = new SocketClient () { timeout = 5 };
-            var connection = yield client.connect_async (new UnixSocketAddress (SOCKET));
+            var connection = yield client.connect_async (new UnixSocketAddress (socket));
             yield connection.output_stream.write_all_async ("shown\n".data, Priority.DEFAULT, null, null);
         } catch (Error e) {
             // The splash ends by itself after a while
@@ -358,7 +359,7 @@ public class Gala.Afterimage : GLib.Object {
     private void show_frame () {
         Dir dir;
         try {
-            dir = Dir.open (DIRECTORY);
+            dir = Dir.open (directory);
         } catch (Error e) {
             return;
         }
@@ -372,7 +373,7 @@ public class Gala.Afterimage : GLib.Object {
                 continue;
             }
 
-            var path = Path.build_filename (DIRECTORY, name);
+            var path = Path.build_filename (directory, name);
             try {
                 var pixbuf = new Gdk.Pixbuf.from_file (path);
                 // The file names are in pixels; the stage is in logical pixels
@@ -395,11 +396,11 @@ public class Gala.Afterimage : GLib.Object {
             return;
         }
 
-        add_spinner (display);
-
         // Above everything: the shell windows, the dock and the panel are all drawn behind it
         wm.stage.add_child (overlay);
         wm.stage.set_child_above_sibling (overlay, null);
+        // Once on the stage: a transition of an actor that is not there does not start
+        add_spinner (display);
         showing = true;
         message ("Showing the afterimage");
         timeout_id = Timeout.add_seconds (TIMEOUT_SECONDS, () => {
@@ -464,7 +465,7 @@ public class Gala.Afterimage : GLib.Object {
         yield wait (100);
         try {
             var client = new SocketClient () { timeout = 5 };
-            var connection = yield client.connect_async (new UnixSocketAddress (SOCKET));
+            var connection = yield client.connect_async (new UnixSocketAddress (socket));
             yield connection.output_stream.write_all_async ("release\n".data, Priority.DEFAULT, null, null);
         } catch (Error e) {
             warning ("Cannot reach the frame holder: %s", e.message);

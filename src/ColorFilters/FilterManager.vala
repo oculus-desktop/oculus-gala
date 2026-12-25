@@ -269,6 +269,12 @@ public class Gala.FilterManager : Object {
 
         unowned var effect = (MonochromeEffect) wm.stage.get_effect (MonochromeEffect.EFFECT_NAME);
 
+        // There is none while the filter is off, or was turned on with no strength
+        if (effect == null) {
+            update_monochrome_filter ();
+            return;
+        }
+
         // stop transition (if there is one in progress)
         if (effect.transition_actor != null) {
             effect.transition_actor.destroy ();

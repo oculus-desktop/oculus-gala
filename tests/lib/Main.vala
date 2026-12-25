@@ -15,6 +15,7 @@ namespace Gala {
         TestRunner.register_test (typeof (BufferSurfaceTest));
         TestRunner.register_test (typeof (GameModeTest));
         TestRunner.register_test (typeof (WineIconTest));
+        TestRunner.register_test (typeof (SessionSettingsTest));
         return TestRunner.run (args);
     }
 }

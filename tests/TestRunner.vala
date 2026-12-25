@@ -9,7 +9,7 @@ namespace Gala.TestRunner {
     private Type[]? test_types;
 
     public void register_test (Type type) {
-        assert (type.is_a (typeof (TestCase)));
+        assert_true (type.is_a (typeof (TestCase)));
 
         if (test_types == null) {
             test_types = {};
@@ -22,6 +22,13 @@ namespace Gala.TestRunner {
         var test_name = args[1];
 
         var test_case = get_test_case (test_name);
+        if (test_case == null) {
+            // GLib starts a test's subprocess with its own arguments only
+            test_name = Environment.get_variable ("GALA_TEST_CASE");
+            test_case = test_name == null ? null : get_test_case (test_name);
+        } else {
+            Environment.set_variable ("GALA_TEST_CASE", test_name, true);
+        }
 
         if (test_case == null) {
             warning ("TestCase %s not found", test_name);
