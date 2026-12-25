@@ -196,6 +196,16 @@ public class Gala.WineIconTest : TestCase {
         }
     }
 
+    /** Waits for it to be gone: one left behind holds the test's output open until it ends by itself. */
+    private static void stop (Subprocess process) {
+        process.force_exit ();
+        try {
+            process.wait ();
+        } catch (Error e) {
+            assert_no_error (e);
+        }
+    }
+
     private string make_game (string relative) {
         var path = Path.build_filename (dir, relative);
         DirUtils.create_with_parents (Path.get_dirname (path), 0700);
@@ -218,7 +228,7 @@ public class Gala.WineIconTest : TestCase {
         // Another program's window is not this process
         assert_null (WineIcon.exe_of_process (pid, "other.exe"));
         assert_null (WineIcon.exe_of_process (1, "game.exe"));
-        process.force_exit ();
+        stop (process);
     }
 
     private void test_process_cwd () {
@@ -226,7 +236,7 @@ public class Gala.WineIconTest : TestCase {
         var process = start ("tool.exe", Path.build_filename (dir, "install"), {});
 
         assert_cmpstr (WineIcon.exe_of_process (int.parse (process.get_identifier ()), "tool.exe"), CompareOperator.EQ, game);
-        process.force_exit ();
+        stop (process);
     }
 
     private void test_proton () {
@@ -240,6 +250,6 @@ public class Gala.WineIconTest : TestCase {
         assert_null (WineIcon.exe_of_process (pid, "steam_app_other"));
         // A number is a game of Steam's own, so the class has to name the program
         assert_null (WineIcon.exe_of_process (pid, "steam_app_123"));
-        process.force_exit ();
+        stop (process);
     }
 }

@@ -148,6 +148,7 @@ public class Gala.GameModeTest : TestCase {
             var child = new Subprocess (NONE, "sleep", "30");
             assert_true (game_mode.is_game_process (int.parse (child.get_identifier ())));
             child.force_exit ();
+            child.wait ();
         } catch (Error e) {
             assert_no_error (e);
         }
