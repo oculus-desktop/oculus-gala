@@ -411,11 +411,12 @@ public class Gala.ScreenshotManager : Object {
 
         Mtk.Rectangle main_clip = { main_rect.x - (int) window_actor.x, main_rect.y - (int) window_actor.y, main_rect.width, main_rect.height };
 #if HAS_MUTTER51
-        var bitmap = window_actor.paint_to_bitmap (null, ARGB32_NATIVE);
+        var bitmap = window_actor.paint_to_bitmap (main_clip, ARGB32_NATIVE);
         var bitmap_width = bitmap.get_width ();
         var bitmap_height = bitmap.get_height ();
         var bitmap_stride = bitmap.get_rowstride ();
-        var data = bitmap.map (Cogl.BufferAccess.READ, Cogl.BufferMapHint.DISCARD);
+        // No DISCARD, which would let the driver drop the pixels that are about to be read
+        unowned uint8* data = bitmap.map (Cogl.BufferAccess.READ, 0);
         var window_image = new Cairo.ImageSurface.for_data ((uchar[]) data, Cairo.Format.ARGB32, bitmap_width, bitmap_height, bitmap_stride);
 #else
         var window_image = (Cairo.ImageSurface) window_actor.get_image (main_clip);
@@ -451,10 +452,10 @@ public class Gala.ScreenshotManager : Object {
             };
 #if HAS_MUTTER51
             var transient_bitmap = transient_actor.paint_to_bitmap (transient_clip, ARGB32_NATIVE);
-            var transient_bitmap_width = bitmap.get_width ();
-            var transient_bitmap_height = bitmap.get_height ();
-            var transient_bitmap_stride = bitmap.get_rowstride ();
-            var transient_data = transient_bitmap.map (Cogl.BufferAccess.READ, Cogl.BufferMapHint.DISCARD);
+            var transient_bitmap_width = transient_bitmap.get_width ();
+            var transient_bitmap_height = transient_bitmap.get_height ();
+            var transient_bitmap_stride = transient_bitmap.get_rowstride ();
+            unowned uint8* transient_data = transient_bitmap.map (Cogl.BufferAccess.READ, 0);
             var transient_image = new Cairo.ImageSurface.for_data ((uchar[]) transient_data, Cairo.Format.ARGB32, transient_bitmap_width, transient_bitmap_height, transient_bitmap_stride);
 #else
             var transient_image = (Cairo.ImageSurface) transient_actor.get_image (transient_clip);

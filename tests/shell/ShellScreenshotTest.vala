@@ -46,6 +46,25 @@ public class Gala.ShellScreenshotTest : ShellTestCase {
         }
     }
 
+    /** The two pictures have the same colour at each (x, y) pair of `points`. */
+    private void assert_same_pixels (string first, string second, int[] points) {
+        try {
+            var a = new Gdk.Pixbuf.from_file (first);
+            var b = new Gdk.Pixbuf.from_file (second);
+            for (int i = 0; i < points.length; i += 2) {
+                assert_cmpstr (pixel (a, points[i], points[i + 1]), CompareOperator.EQ, pixel (b, points[i], points[i + 1]));
+            }
+        } catch (Error e) {
+            assert_no_error (e);
+        }
+    }
+
+    private static string pixel (Gdk.Pixbuf picture, int x, int y) {
+        var offset = y * picture.rowstride + x * picture.n_channels;
+        unowned var data = picture.get_pixels_with_length ();
+        return "%02x%02x%02x".printf (data[offset], data[offset + 1], data[offset + 2]);
+    }
+
     private void test_access () {
         string? error_message;
         request ("Screenshot", new Variant ("(bbs)", false, false, "no.png"), out error_message);
@@ -101,6 +120,11 @@ public class Gala.ShellScreenshotTest : ShellTestCase {
         reply = request ("ScreenshotWindow", new Variant ("(bbbs)", false, false, false, path));
         assert_true (reply.get_child_value (0).get_boolean ());
         assert_picture (path, frame.width, frame.height);
+
+        // It shows the window as it is on the screen
+        var area = Path.build_filename (private_root, "window-area.png");
+        request ("ScreenshotArea", new Variant ("(iiiibs)", frame.x, frame.y, frame.width, frame.height, false, area));
+        assert_same_pixels (path, area, { frame.width / 2, 10, frame.width / 2, frame.height / 2, 20, frame.height - 20 });
 
         window.@delete (display.get_current_time ());
         wait_for (() => display.focus_window == null);

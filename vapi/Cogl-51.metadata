@@ -9,6 +9,8 @@ Color.from_string name="init_from_string"
 Bitmap.* skip=false
 Bitmap.new_for_data.data type="owned uint8[]"
 Bitmap.get_buffer type="unowned Cogl.Buffer?"
+// As `uint8?` Vala would keep a copy of the first byte only, and hand that to whoever reads the pixels
+Bitmap.map type="unowned uint8*"
 
 Primitive.new skip=false
 
