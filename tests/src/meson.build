@@ -1,6 +1,7 @@
 src_tests = [
     'BarrierTest',
     'DimParentEffectTest',
+    'DockIconsTest',
     'WindowSpikeTest',
     'WindowTrackerTest',
     'TilingManagerTest',

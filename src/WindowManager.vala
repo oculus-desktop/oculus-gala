@@ -1299,22 +1299,18 @@ namespace Gala {
 
             var builder = new TransitionBuilder (actor, AnimationDuration.HIDE, EASE_IN_EXPO);
 
-            Mtk.Rectangle icon = {};
-            if (actor.get_meta_window ().get_icon_geometry (out icon)) {
-                // Fix icon position and size according to ui scaling factor.
-                var ui_scale = get_display ().get_monitor_scale (get_display ().get_monitor_index_for_rect (icon));
-                icon.x = Utils.scale_to_int (icon.x, ui_scale);
-                icon.y = Utils.scale_to_int (icon.y, ui_scale);
-                icon.width = Utils.scale_to_int (icon.width, ui_scale);
-                icon.height = Utils.scale_to_int (icon.height, ui_scale);
-
-                actor.set_pivot_point (
-                    (actor.x - icon.x) / (icon.width - actor.width),
-                    (actor.y - icon.y) / (icon.height - actor.height)
+            Mtk.Rectangle icon;
+            if (get_minimize_target (actor, out icon)) {
+                float pivot_x, pivot_y;
+                double scale_x, scale_y;
+                DockIcons.transform_to_icon (
+                    icon, actor.x, actor.y, actor.width, actor.height,
+                    out pivot_x, out pivot_y, out scale_x, out scale_y
                 );
 
-                builder.add_property ("scale-x", (double) (icon.width / actor.width), IGNORE);
-                builder.add_property ("scale-y", (double) (icon.height / actor.height), IGNORE);
+                actor.set_pivot_point (pivot_x, pivot_y);
+                builder.add_property ("scale-x", scale_x, IGNORE);
+                builder.add_property ("scale-y", scale_y, IGNORE);
             } else {
                 actor.set_pivot_point (0.5f, 1.0f);
 
@@ -1329,6 +1325,13 @@ namespace Gala {
             actor.set_pivot_point (0.0f, 0.0f);
             minimizing.remove (actor);
             minimize_completed (actor);
+        }
+
+        /** The icon a window is minimized into, if it is known. */
+        private bool get_minimize_target (Meta.WindowActor actor, out Mtk.Rectangle icon) {
+            unowned var window = actor.get_meta_window ();
+            var dock_frame = ShellClientsManager.get_instance ().get_dock_frame ();
+            return DockIcons.get_default ().get_target (window.get_id (), dock_frame, window, out icon);
         }
 
         public override void unminimize (Meta.WindowActor actor) {
@@ -1347,15 +1350,27 @@ namespace Gala {
 
             unminimizing.add (actor);
 
-            actor.set_pivot_point (0.5f, 1.0f);
+            // Out of the icon it went into, or else up from its bottom edge
+            float pivot_x = 0.5f, pivot_y = 1.0f;
+            double from_scale_x = 0.01, from_scale_y = 0.1;
+            Mtk.Rectangle icon;
+            if (get_minimize_target (actor, out icon)) {
+                DockIcons.transform_to_icon (
+                    icon, actor.x, actor.y, actor.width, actor.height,
+                    out pivot_x, out pivot_y, out from_scale_x, out from_scale_y
+                );
+            }
+
+            actor.set_pivot_point (pivot_x, pivot_y);
 
             var builder = new TransitionBuilder (actor, AnimationDuration.HIDE, EASE_OUT_EXPO);
-            builder.add_property_with_from ("scale-x", 0.01, 1.0, APPLY);
-            builder.add_property_with_from ("scale-y", 0.1, 1.0, APPLY);
+            builder.add_property_with_from ("scale-x", from_scale_x, 1.0, APPLY);
+            builder.add_property_with_from ("scale-y", from_scale_y, 1.0, APPLY);
             builder.add_property_with_from ("opacity", 0U, 255U, RUN);
 
             yield builder.run ();
 
+            actor.set_pivot_point (0.0f, 0.0f);
             unminimizing.remove (actor);
             unminimize_completed (actor);
         }

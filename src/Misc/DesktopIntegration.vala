@@ -86,6 +86,11 @@ public class Gala.DesktopIntegration : GLib.Object {
         });
     }
 
+    /** The Dock says where the icon of each window is, for minimizing; see {@link DockIcons}. */
+    public void set_icon_geometries (IconGeometry[] geometries) throws GLib.DBusError, GLib.IOError {
+        DockIcons.get_default ().set_geometries (geometries);
+    }
+
     public RunningApplication[] get_running_applications () throws GLib.DBusError, GLib.IOError {
         RunningApplication[] returned_apps = {};
         var apps = Gala.AppSystem.get_default ().get_running_apps ();

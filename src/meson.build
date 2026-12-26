@@ -34,6 +34,7 @@ gala_bin_base_sources = files(
     'Misc/DaemonManager.vala',
     'Misc/DBusAccelerator.vala',
     'Misc/DesktopIntegration.vala',
+    'Misc/DockIcons.vala',
     'Misc/InputMethod.vala',
     'Misc/KeyboardManager.vala',
     'Misc/LockScreenManager.vala',

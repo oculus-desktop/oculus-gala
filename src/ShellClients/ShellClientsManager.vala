@@ -273,6 +273,17 @@ public class Gala.ShellClientsManager : Object, GestureTarget {
         }
     }
 
+    /** Where the Dock is when it is shown, which hiding does not change. */
+    public Mtk.Rectangle? get_dock_frame () {
+        foreach (var panel in panel_windows.get_values ()) {
+            if (panel.anchor == PanelAnchor.BOTTOM) {
+                return panel.window.get_frame_rect ();
+            }
+        }
+
+        return null;
+    }
+
     /** Makes a layer surface of another client part of the top panel. See PanelAttachment. */
     public void attach_to_panel (Meta.Window window) {
         if (window in panel_attachments || window in panel_windows) {

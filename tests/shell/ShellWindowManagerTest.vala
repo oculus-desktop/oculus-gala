@@ -11,6 +11,7 @@ public class Gala.ShellWindowManagerTest : ShellTestCase {
         add_test ("workspaces-by-keyboard", test_workspace_keys);
         add_test ("move-windows-between-workspaces", test_move_windows);
         add_test ("minimize-all-and-back", test_minimize_all);
+        add_test ("minimize-into-the-dock-icon", test_minimize_to_dock);
         add_test ("launch-actions", test_launch_actions);
         add_test ("tile-preview", test_tile_preview);
         add_test ("modal-proxy", test_modal);
@@ -220,6 +221,69 @@ public class Gala.ShellWindowManagerTest : ShellTestCase {
         press ({ Clutter.Key.Super_L, Clutter.Key.d });
         assert_true (first.minimized);
         assert_true (second.minimized);
+    }
+
+    private void send_icons (string geometries) {
+        string? error_message;
+        call ("com.oculusdesktop.gala.DesktopIntegration", "/com/oculusdesktop/gala/DesktopIntegration",
+            "com.oculusdesktop.gala.DesktopIntegration.SetIconGeometries",
+            new Variant.tuple ({ Variant.parse (new VariantType ("a(tiiii)"), geometries) }), out error_message);
+        assert_null (error_message);
+    }
+
+    /* The actor in the middle of minimizing or coming back, which the pivot shows where it is heading */
+    private void assert_heading_for (Meta.WindowActor actor, int x, int y) {
+        float pivot_x, pivot_y;
+        actor.get_pivot_point (out pivot_x, out pivot_y);
+        var scale_x = 48.0 / actor.width;
+        var scale_y = 48.0 / actor.height;
+        assert_cmpfloat_with_epsilon (actor.x + pivot_x * actor.width * (1 - scale_x), x, 1);
+        assert_cmpfloat_with_epsilon (actor.y + pivot_y * actor.height * (1 - scale_y), y, 1);
+    }
+
+    private void test_minimize_to_dock () {
+        wait_for_name ("com.oculusdesktop.gala.DesktopIntegration");
+        // A window stands in for the Dock: the panel at the bottom
+        var dock = shown_window (600, 80);
+        ShellClientsManager.get_instance ().set_anchor (dock, BOTTOM);
+        settle ();
+        var frame = ShellClientsManager.get_instance ().get_dock_frame ();
+        assert_true (frame != null);
+
+        var window = shown_window ();
+        var actor = (Meta.WindowActor) window.get_compositor_private ();
+
+        // Without a position, the window shrinks to its own bottom edge
+        window.minimize ();
+        sleep (20);
+        float pivot_x, pivot_y;
+        actor.get_pivot_point (out pivot_x, out pivot_y);
+        assert_cmpfloat (pivot_x, CompareOperator.EQ, 0.5f);
+        assert_cmpfloat (pivot_y, CompareOperator.EQ, 1.0f);
+        settle ();
+        window.unminimize ();
+        settle ();
+
+        send_icons ("[(uint64 %llu, 40, 10, 48, 48)]".printf (window.get_id ()));
+
+        window.minimize ();
+        sleep (20);
+        assert_heading_for (actor, frame.x + 40, frame.y + 10);
+        settle ();
+        assert_true (window.minimized);
+
+        window.unminimize ();
+        sleep (20);
+        assert_heading_for (actor, frame.x + 40, frame.y + 10);
+        wait_for_resting (window);
+        actor.get_pivot_point (out pivot_x, out pivot_y);
+        assert_cmpfloat (pivot_x, CompareOperator.EQ, 0.0f);
+
+        // Hiding all windows goes the same way
+        press ({ Clutter.Key.Super_L, Clutter.Key.d });
+        assert_true (window.minimized);
+        press ({ Clutter.Key.Super_L, Clutter.Key.d });
+        wait_for_resting (window);
     }
 
     private void test_launch_actions () {
