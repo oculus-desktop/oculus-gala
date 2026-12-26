@@ -206,6 +206,46 @@ public class Gala.DesktopIntegration : GLib.Object {
         }
     }
 
+    /* Pictures and closing are for the panel plugins' service alone, which asks only for a plugin the user allowed */
+    private async void require_panel_plugins (BusName sender) throws DBusError, IOError {
+        var bus = yield Bus.get (SESSION);
+        var owner = "";
+        try {
+            var reply = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                        "GetNameOwner", new Variant ("(s)", "com.oculusdesktop.PanelPlugins"),
+                                        new VariantType ("(s)"), NONE, -1);
+            owner = reply.get_child_value (0).get_string ();
+        } catch (Error e) {
+            debug ("No panel plugins service: %s", e.message);
+        }
+        if (owner != sender) {
+            throw new DBusError.ACCESS_DENIED ("Not allowed");
+        }
+    }
+
+    public async void close_window (uint64 uid, BusName sender) throws DBusError, IOError {
+        yield require_panel_plugins (sender);
+        find_window_by_uid (uid).delete (wm.get_display ().get_current_time ());
+    }
+
+    /** A picture of a window's contents as PNG, fitted within the size */
+    public async uint8[] get_window_thumbnail (uint64 uid, int max_width, int max_height, BusName sender)
+        throws DBusError, IOError {
+        yield require_panel_plugins (sender);
+        var window = find_window_by_uid (uid);
+        var actor = (Meta.WindowActor?) window.get_compositor_private ();
+        var frame = window.get_frame_rect ();
+        if (actor == null || frame.width <= 0 || frame.height <= 0 || max_width <= 0 || max_height <= 0) {
+            throw new IOError.FAILED ("The window has no picture");
+        }
+
+        var png = WindowPicture.render (actor, frame, int.min (max_width, 1280), int.min (max_height, 1280));
+        if (png == null) {
+            throw new IOError.FAILED ("The window has no picture");
+        }
+        return png;
+    }
+
     public void move_window_to_workspace (uint64 uid, int index) throws DBusError, IOError {
         var window = find_window_by_uid (uid);
         window.change_workspace_by_index (index, false);

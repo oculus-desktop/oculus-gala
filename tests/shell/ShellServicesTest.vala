@@ -11,6 +11,7 @@ public class Gala.ShellServicesTest : ShellTestCase {
         add_test ("applications-and-windows", test_applications);
         add_test ("workspaces", test_workspaces);
         add_test ("quitting-an-application", test_quit);
+        add_test ("window-pictures-for-panel-plugins", test_panel_plugins);
         add_test ("window-positions-are-remembered", test_window_state);
         add_test ("grabbed-accelerators", test_accelerators);
         add_test ("colour-filters", test_filters);
@@ -142,6 +143,43 @@ public class Gala.ShellServicesTest : ShellTestCase {
         assert_true (AppQuitter.is_quitting ("test-client.desktop"));
         wait_for (() => display.list_all_windows ().length () == 0);
         wait_for (() => !AppQuitter.is_quitting ("test-client.desktop"));
+    }
+
+    private void test_panel_plugins () {
+        var window = shown_window (300, 200);
+        settle ();
+        var picture = new Variant ("(tii)", window.get_id (), 100, 100);
+        var close = new Variant ("(t)", window.get_id ());
+
+        string? error_message;
+        integration ("GetWindowThumbnail", picture, out error_message);
+        assert_true ("Not allowed" in error_message);
+        integration ("CloseWindow", close, out error_message);
+        assert_true ("Not allowed" in error_message);
+
+        // Only the panel plugins' service is answered, so be it
+        uint name_id = 0;
+        var acquired = false;
+        name_id = Bus.own_name (BusType.SESSION, "com.oculusdesktop.PanelPlugins", BusNameOwnerFlags.NONE, null,
+            () => { acquired = true; });
+        wait_for (() => acquired);
+
+        var reply = integration ("GetWindowThumbnail", picture, out error_message);
+        assert_null (error_message);
+        var png = reply.get_child_value (0).get_data_as_bytes ();
+        assert_cmpuint (png.get (1), CompareOperator.EQ, 'P');
+        assert_cmpuint (png.get (2), CompareOperator.EQ, 'N');
+        assert_cmpuint (png.get (3), CompareOperator.EQ, 'G');
+
+        integration ("GetWindowThumbnail", new Variant ("(tii)", window.get_id (), 0, 100), out error_message);
+        assert_true ("no picture" in error_message);
+        integration ("GetWindowThumbnail", new Variant ("(tii)", (uint64) 12345, 100, 100), out error_message);
+        assert_true ("not found" in error_message);
+
+        integration ("CloseWindow", close, out error_message);
+        assert_null (error_message);
+        wait_for (() => display.list_all_windows ().length () == 0);
+        Bus.unown_name (name_id);
     }
 
     private void test_window_state () {
