@@ -16,9 +16,16 @@ public class Gala.ShellWindowManagerTest : ShellTestCase {
         add_test ("modal-proxy", test_modal);
         add_test ("fullscreen-and-unfullscreen", test_fullscreen);
         add_test ("window-menu", test_window_menu);
+        // Last: it clears the shortcuts that the shell was started with
+        add_test ("saved-end-shortcuts-are-carried-over", test_carry_over);
     }
 
     public override void set_up () {
+        // Saved under the old names before the shell starts, which carries them over
+        var saved = new GLib.Settings ("io.elementary.desktop.wm.keybindings");
+        saved.set_strv ("switch-to-workspace-last", { "<Super>F7" });
+        saved.set_strv ("move-to-workspace-last", { "<Control><Alt>m" });
+
         base.set_up ();
         wait_for_name ("com.oculusdesktop.gala");
 
@@ -33,7 +40,7 @@ public class Gala.ShellWindowManagerTest : ShellTestCase {
         bindings.set_strv ("panel-main-menu", { "<Super>F9" });
 
         var mutter = new GLib.Settings ("org.gnome.desktop.wm.keybindings");
-        // The "last" actions are mutter's own, whose names gala cannot add again
+        // The "last" actions are also mutter's own
         mutter.set_strv ("switch-to-workspace-last", { "<Super>End" });
         mutter.set_strv ("move-to-workspace-last", { "<Control><Alt>k" });
         mutter.set_strv ("switch-to-workspace-left", { "<Control><Alt>Left" });
@@ -109,6 +116,11 @@ public class Gala.ShellWindowManagerTest : ShellTestCase {
         assert_cmpint (active_workspace, CompareOperator.EQ, 1);
         press ({ Clutter.Key.Super_L, Clutter.Key.Home });
         assert_cmpint (active_workspace, CompareOperator.EQ, 0);
+        // Gala's own, with the shortcut saved under its old name
+        press ({ Clutter.Key.Super_L, Clutter.Key.F7 });
+        assert_cmpint (active_workspace, CompareOperator.EQ, 1);
+        press ({ Clutter.Key.Super_L, Clutter.Key.Home });
+        assert_cmpint (active_workspace, CompareOperator.EQ, 0);
 
         // Cycling stays on the workspaces that have windows
         press ({ Clutter.Key.Super_L, Clutter.Key.Page_Down });
@@ -120,6 +132,40 @@ public class Gala.ShellWindowManagerTest : ShellTestCase {
         assert_cmpint (active_workspace, CompareOperator.EQ, 0);
         perform (SWITCH_TO_WORKSPACE_LAST);
         assert_cmpint (active_workspace, CompareOperator.EQ, 1);
+    }
+
+    private void test_carry_over () {
+        var settings = new GLib.Settings ("io.elementary.desktop.wm.keybindings");
+        foreach (unowned var key in new string[] { "switch-to-workspace", "move-to-workspace" }) {
+            settings.reset (key + "-end");
+            settings.reset (key + "-last");
+        }
+
+        // Nothing saved, nothing written
+        WindowManagerGala.carry_over_workspace_end_keybindings (settings);
+        assert_null (settings.get_user_value ("switch-to-workspace-end"));
+        assert_null (settings.get_user_value ("move-to-workspace-end"));
+
+        settings.set_strv ("switch-to-workspace-last", { "<Super>F8" });
+        settings.set_strv ("move-to-workspace-last", {});
+        WindowManagerGala.carry_over_workspace_end_keybindings (settings);
+        assert_cmpstr (settings.get_strv ("switch-to-workspace-end")[0], CompareOperator.EQ, "<Super>F8");
+        // Turned off stays turned off
+        assert_cmpint (settings.get_strv ("move-to-workspace-end").length, CompareOperator.EQ, 0);
+        assert_null (settings.get_user_value ("switch-to-workspace-last"));
+        assert_null (settings.get_user_value ("move-to-workspace-last"));
+
+        // Only once: going back to the default later does not bring the old one back
+        settings.reset ("switch-to-workspace-end");
+        WindowManagerGala.carry_over_workspace_end_keybindings (settings);
+        assert_null (settings.get_user_value ("switch-to-workspace-end"));
+
+        // A shortcut chosen under the new name is not overwritten
+        settings.set_strv ("switch-to-workspace-end", { "<Super>F9" });
+        settings.set_strv ("switch-to-workspace-last", { "<Super>F8" });
+        WindowManagerGala.carry_over_workspace_end_keybindings (settings);
+        assert_cmpstr (settings.get_strv ("switch-to-workspace-end")[0], CompareOperator.EQ, "<Super>F9");
+        assert_null (settings.get_user_value ("switch-to-workspace-last"));
     }
 
     private void test_move_windows () {
@@ -148,6 +194,9 @@ public class Gala.ShellWindowManagerTest : ShellTestCase {
         press ({ Clutter.Key.Control_L, Clutter.Key.Alt_L, Clutter.Key.j });
         assert_cmpint (second.get_workspace ().index (), CompareOperator.EQ, 0);
         assert_cmpint (active_workspace, CompareOperator.EQ, 0);
+
+        press ({ Clutter.Key.Control_L, Clutter.Key.Alt_L, Clutter.Key.m });
+        assert_true (second.get_workspace () != first.get_workspace ());
     }
 
     private void test_minimize_all () {

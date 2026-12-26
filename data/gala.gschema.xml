@@ -161,20 +161,30 @@
       <summary>Shortcut to move to first workspace</summary>
       <description></description>
     </key>
-    <key type="as" name="switch-to-workspace-last">
+    <key type="as" name="switch-to-workspace-end">
       <default><![CDATA[['<Super>End', '<Super>0']]]></default>
       <summary>Shortcut to move to last workspace</summary>
       <description></description>
+    </key>
+    <key type="as" name="switch-to-workspace-last">
+      <default><![CDATA[['<Super>End', '<Super>0']]]></default>
+      <summary>Replaced by switch-to-workspace-end</summary>
+      <description>Not used: Mutter has a shortcut of this name, so Gala's was never bound. Kept for programs that still read it.</description>
     </key>
     <key type="as" name="move-to-workspace-first">
       <default><![CDATA[['<Super><Shift>Home']]]></default>
       <summary>Shortcut to move the current window to first workspace</summary>
       <description></description>
     </key>
-    <key type="as" name="move-to-workspace-last">
+    <key type="as" name="move-to-workspace-end">
       <default><![CDATA[['<Super><Shift>End', '<Super><Shift>0']]]></default>
       <summary>Shortcut to move the current window to last workspace</summary>
       <description></description>
+    </key>
+    <key type="as" name="move-to-workspace-last">
+      <default><![CDATA[['<Super><Shift>End', '<Super><Shift>0']]]></default>
+      <summary>Replaced by move-to-workspace-end</summary>
+      <description>Not used: Mutter has a shortcut of this name, so Gala's was never bound. Kept for programs that still read it.</description>
     </key>
     <key type="as" name="zoom-in">
       <default><![CDATA[['<Super>plus', '<Super>KP_Add']]]></default>

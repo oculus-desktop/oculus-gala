@@ -243,11 +243,12 @@ namespace Gala {
 
             /*keybindings*/
             var keybinding_settings = new GLib.Settings ("io.elementary.desktop.wm.keybindings");
+            carry_over_workspace_end_keybindings (keybinding_settings);
 
             display.add_keybinding ("switch-to-workspace-first", keybinding_settings, IGNORE_AUTOREPEAT, handle_switch_to_workspace_end);
-            display.add_keybinding ("switch-to-workspace-last", keybinding_settings, IGNORE_AUTOREPEAT, handle_switch_to_workspace_end);
+            display.add_keybinding ("switch-to-workspace-end", keybinding_settings, IGNORE_AUTOREPEAT, handle_switch_to_workspace_end);
             display.add_keybinding ("move-to-workspace-first", keybinding_settings, IGNORE_AUTOREPEAT, handle_move_to_workspace_end);
-            display.add_keybinding ("move-to-workspace-last", keybinding_settings, IGNORE_AUTOREPEAT, handle_move_to_workspace_end);
+            display.add_keybinding ("move-to-workspace-end", keybinding_settings, IGNORE_AUTOREPEAT, handle_move_to_workspace_end);
             display.add_keybinding ("cycle-workspaces-next", keybinding_settings, NONE, handle_cycle_workspaces);
             display.add_keybinding ("cycle-workspaces-previous", keybinding_settings, NONE, handle_cycle_workspaces);
             display.add_keybinding ("panel-main-menu", keybinding_settings, IGNORE_AUTOREPEAT, handle_applications_menu);
@@ -678,6 +679,24 @@ namespace Gala {
             if (target_workspace != null) {
                 var timestamp = event != null ? event.get_time () : Meta.CURRENT_TIME;
                 move_window (window, target_workspace, timestamp);
+            }
+        }
+
+        // Shortcuts saved under the names that Mutter owns were never bound. Each is moved to the new name once,
+        // unless one has been chosen there.
+        internal static void carry_over_workspace_end_keybindings (GLib.Settings settings) {
+            string[] actions = { "switch-to-workspace", "move-to-workspace" };
+            foreach (unowned var action in actions) {
+                var saved = settings.get_user_value (action + "-last");
+                if (saved == null) {
+                    continue;
+                }
+
+                if (settings.get_user_value (action + "-end") == null) {
+                    settings.set_value (action + "-end", saved);
+                }
+
+                settings.reset (action + "-last");
             }
         }
 
@@ -1539,6 +1558,7 @@ namespace Gala {
                 case "cycle-workspaces-previous":
                 case "switch-to-workspace-first":
                 case "switch-to-workspace-last":
+                case "switch-to-workspace-end":
                     return filter_action (SWITCH_WORKSPACE);
                 case "zoom-in":
                 case "zoom-out":
