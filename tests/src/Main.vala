@@ -6,6 +6,7 @@
 namespace Gala {
     public int main (string[] args) {
         TestRunner.register_test (typeof (BarrierTest));
+        TestRunner.register_test (typeof (ContrastTest));
         TestRunner.register_test (typeof (DimParentEffectTest));
         TestRunner.register_test (typeof (DockIconsTest));
         TestRunner.register_test (typeof (WindowSpikeTest));

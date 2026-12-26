@@ -83,3 +83,28 @@ oculus_desktop_shell_dep = declare_dependency(
     include_directories: include_directories('.'),
     sources: oculus_desktop_shell_sources
 )
+
+# Oculus Desktop: oculus-contrast-v1 (light or dark text over translucent glass). Downstream only.
+protocol_file = files('oculus-contrast-v1.xml')
+oculus_contrast_sources = []
+oculus_contrast_sources += custom_target(
+    'oculus-contrast-v1-server-protocol.h',
+    command: [ prog_scanner, 'server-header', '@INPUT@', '@OUTPUT@' ],
+    input: protocol_file,
+    output: 'oculus-contrast-v1-server-protocol.h',
+)
+oculus_contrast_sources += custom_target(
+    'oculus-contrast-v1-protocol.c',
+    command: [ prog_scanner, output_type, '@INPUT@', '@OUTPUT@' ],
+    input: protocol_file,
+    output: 'oculus-contrast-v1-protocol.c',
+)
+
+oculus_contrast_dep = declare_dependency(
+    dependencies: [
+        vala.find_library('oculus-contrast', dirs: meson.current_source_dir()),
+        dependency('wayland-server'),
+    ],
+    include_directories: include_directories('.'),
+    sources: oculus_contrast_sources
+)

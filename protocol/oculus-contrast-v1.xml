@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="oculus_contrast_v1">
+  <copyright>SPDX-License-Identifier: GPL-3.0-or-later</copyright>
+
+  <interface name="oculus_contrast_v1" version="1">
+    <description summary="whether to draw light or dark text over translucent glass">
+      A client cannot see what is behind its window, so it cannot tell which text colour is readable on a translucent
+      surface. The shell can. Any client may ask, sandboxed ones too, so the shell
+      chooses what it looks at: the top of the window, across its whole width. Downstream only.
+    </description>
+
+    <request name="destroy" type="destructor">
+      <description summary="destroy the object"/>
+    </request>
+
+    <request name="get_region">
+      <description summary="watch part of a surface"/>
+      <arg name="id" type="new_id" interface="oculus_contrast_region_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+  </interface>
+
+  <interface name="oculus_contrast_region_v1" version="1">
+    <description summary="a translucent part of a surface with text on it">
+      The shell tells only whether light or dark text reads better, never what is behind. It answers a few times a
+      second at most for each window.
+    </description>
+
+    <enum name="foreground">
+      <entry name="light" value="0" summary="draw light text"/>
+      <entry name="dark" value="1" summary="draw dark text"/>
+    </enum>
+
+    <request name="destroy" type="destructor">
+      <description summary="stop watching"/>
+    </request>
+
+    <request name="set_region">
+      <description summary="where the text is">
+        In surface coordinates. The shell reads the top of the window across its whole width whatever x, y and width
+        say, and as much height as given, from 32 to 64. A window narrower than 240, or a pop-up, is not answered.
+      </description>
+      <arg name="x" type="int"/>
+      <arg name="y" type="int"/>
+      <arg name="width" type="int"/>
+      <arg name="height" type="int"/>
+    </request>
+
+    <request name="set_glass">
+      <description summary="what the client paints under the text">
+        The colour the client fills the region with, and how solid it is, from 0 to 255 each.
+      </description>
+      <arg name="red" type="uint"/>
+      <arg name="green" type="uint"/>
+      <arg name="blue" type="uint"/>
+      <arg name="alpha" type="uint"/>
+    </request>
+
+    <event name="foreground">
+      <description summary="the text colour that reads better">
+        Sent once the region is first drawn, and again when the answer changes.
+      </description>
+      <arg name="foreground" type="uint" enum="foreground"/>
+    </event>
+  </interface>
+</protocol>
