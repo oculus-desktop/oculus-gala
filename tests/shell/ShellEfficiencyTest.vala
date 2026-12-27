@@ -10,6 +10,7 @@ public class Gala.ShellEfficiencyTest : ShellTestCase {
         add_test ("thumbnails-are-not-rebuilt-while-hidden", test_hidden_clones);
         add_test ("titlebar-is-not-redrawn-by-moving", test_titlebar);
         add_test ("blur-is-forgotten-with-its-window", test_blur);
+        add_test ("blur-keeps-its-buffers", test_blur_buffers);
         add_test ("old-view-background-is-freed", test_view_background);
         add_test ("clipboard-png-does-not-block", test_encode);
     }
@@ -119,6 +120,69 @@ public class Gala.ShellEfficiencyTest : ShellTestCase {
 
         window.@delete (display.get_current_time ());
         wait_for (() => blur.n_blurred_windows == before);
+    }
+
+    /* The brightness of one pixel of the stage, painted now */
+    private int brightness (int x, int y) {
+        var pixel = new uint8[4];
+        try {
+            stage.paint_to_buffer ({ x, y, 1, 1 }, 1.0f, pixel, 4, Cogl.PixelFormat.RGBA_8888_PRE, null,
+                Clutter.PaintFlag.NO_CURSORS);
+        } catch (Error e) {
+            assert_no_error (e);
+        }
+
+        return (pixel[0] + pixel[1] + pixel[2]) / 3;
+    }
+
+    private void test_blur_buffers () {
+        var black = new Clutter.Actor () { background_color = Cogl.Color.from_string ("#000000") };
+        black.set_position (0, 0);
+        black.set_size (200, 200);
+        var white = new Clutter.Actor () { background_color = Cogl.Color.from_string ("#ffffff") };
+        white.set_position (200, 0);
+        white.set_size (200, 200);
+
+        var effect = new BackgroundBlurEffect (24, 0, 1.0f);
+        var blurred = new Clutter.Actor ();
+        blurred.set_position (100, 50);
+        blurred.set_size (200, 100);
+        blurred.add_effect (effect);
+
+        stage.add_child (black);
+        stage.add_child (white);
+        stage.add_child (blurred);
+        settle ();
+
+        // Far from the edge the colours are as they were; at the edge they have run into each other
+        assert_cmpint (brightness (120, 100), CompareOperator.LT, 40);
+        assert_cmpint (brightness (280, 100), CompareOperator.GT, 215);
+        assert_cmpint (brightness (198, 100), CompareOperator.GT, 60);
+        assert_cmpint (brightness (202, 100), CompareOperator.LT, 195);
+        // Outside the blurred actor the edge stays sharp
+        assert_cmpint (brightness (198, 20), CompareOperator.LT, 10);
+
+        var built = effect.buffers_built;
+        assert_cmpuint (built, CompareOperator.GT, 0);
+        for (int i = 0; i < 10; i++) {
+            blurred.queue_redraw ();
+            sleep (20);
+        }
+        assert_cmpuint (effect.buffers_built, CompareOperator.EQ, built);
+
+        blurred.set_size (180, 100);
+        settle ();
+        brightness (120, 100);
+        assert_cmpuint (effect.buffers_built, CompareOperator.EQ, built + 1);
+
+        // Faded out it blurs nothing, and still draws what is behind it
+        blurred.opacity = 0;
+        settle ();
+        assert_cmpint (brightness (198, 100), CompareOperator.LT, 10);
+
+        blurred.destroy ();
+        black.destroy ();
+        white.destroy ();
     }
 
     private void test_view_background () {

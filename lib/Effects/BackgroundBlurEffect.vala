@@ -28,6 +28,20 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
     private int round_clip_radius_location;
     private int round_actor_size_location;
 
+    // The blur's own passes. Clutter.BlurNode allocates its textures, framebuffers and pipelines anew for every
+    // frame, which cost more than drawing them; these are kept until the size changes
+    private Cogl.Framebuffer source_framebuffer;
+    private Cogl.Framebuffer vertical_framebuffer;
+    private Cogl.Framebuffer horizontal_framebuffer;
+    private Cogl.Pipeline? copy_pipeline;
+    private Cogl.Pipeline? vertical_pipeline;
+    private Cogl.Pipeline? horizontal_pipeline;
+
+    private static Cogl.Snippet? gaussian_snippet;
+
+    /** How many times the offscreen buffers have been made: once, until the size changes */
+    public uint buffers_built { get; private set; }
+
     private int frame_counter = 0;
     private float last_box_scale_factor = 1.0f;
 
@@ -51,7 +65,14 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
         } else {
             background_pipeline = null;
             round_pipeline = null;
+            copy_pipeline = null;
+            vertical_pipeline = null;
+            horizontal_pipeline = null;
         }
+
+        // Buffers belong to the pipelines just made or dropped
+        texture_width = 0;
+        texture_height = 0;
     }
 
     private void construct_pipelines () {
@@ -127,12 +148,85 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
             )
         );
 
+        copy_pipeline = create_texture_pipeline (ctx);
+        vertical_pipeline = create_blur_pipeline (ctx);
+        horizontal_pipeline = create_blur_pipeline (ctx);
+
         round_clip_radius_location = round_pipeline.get_uniform_location ("clip_radius");
         round_actor_size_location = round_pipeline.get_uniform_location ("actor_size");
 
         update_clip_radius ();
 
         notify["monitor-scale"].connect (update_clip_radius);
+    }
+
+    private static Cogl.Pipeline create_texture_pipeline (Cogl.Context ctx) {
+        var pipeline = new Cogl.Pipeline (ctx);
+        pipeline.set_layer_null_texture (0);
+        pipeline.set_layer_filters (0, Cogl.PipelineFilter.LINEAR, Cogl.PipelineFilter.LINEAR);
+        pipeline.set_layer_wrap_mode (0, Cogl.PipelineWrapMode.CLAMP_TO_EDGE);
+        return pipeline;
+    }
+
+    // One pass of a separable gaussian blur, as Clutter.BlurNode does it (from gnome-shell; K. Turkowski's
+    // incremental weights, GPU Gems 3, chapter 40)
+    private static Cogl.Pipeline create_blur_pipeline (Cogl.Context ctx) {
+        if (gaussian_snippet == null) {
+            gaussian_snippet = new Cogl.Snippet (
+                Cogl.SnippetHook.TEXTURE_LOOKUP,
+                """
+                uniform float sigma;
+                uniform float pixel_step;
+                uniform vec2 direction;
+                """,
+                null
+            );
+            gaussian_snippet.set_replace ("""
+                vec2 uv = vec2 (cogl_tex_coord.st);
+
+                vec3 gauss_coefficient;
+                gauss_coefficient.x = 1.0 / (sqrt (2.0 * 3.14159265) * sigma);
+                gauss_coefficient.y = exp (-0.5 / (sigma * sigma));
+                gauss_coefficient.z = gauss_coefficient.y * gauss_coefficient.y;
+
+                float gauss_coefficient_total = gauss_coefficient.x;
+
+                vec4 ret = texture2D (cogl_sampler, uv) * gauss_coefficient.x;
+                gauss_coefficient.xy *= gauss_coefficient.yz;
+
+                int n_steps = int (ceil (1.5 * sigma)) * 2;
+
+                for (int i = 1; i <= n_steps; i += 2) {
+                    float coefficient_subtotal = gauss_coefficient.x;
+                    gauss_coefficient.xy *= gauss_coefficient.yz;
+                    coefficient_subtotal += gauss_coefficient.x;
+
+                    float gauss_ratio = gauss_coefficient.x / coefficient_subtotal;
+
+                    float foffset = float (i) + gauss_ratio;
+                    vec2 offset = direction * foffset * pixel_step;
+
+                    ret += texture2D (cogl_sampler, uv + offset) * coefficient_subtotal;
+                    ret += texture2D (cogl_sampler, uv - offset) * coefficient_subtotal;
+
+                    gauss_coefficient_total += 2.0 * coefficient_subtotal;
+                    gauss_coefficient.xy *= gauss_coefficient.yz;
+                }
+
+                cogl_texel = ret / gauss_coefficient_total;
+            """);
+        }
+
+        var pipeline = create_texture_pipeline (ctx);
+        pipeline.add_layer_snippet (0, gaussian_snippet);
+        return pipeline;
+    }
+
+    private static void set_blur_uniforms (Cogl.Pipeline pipeline, float sigma, float x, float y, float pixel_step) {
+        float[] direction = { x, y };
+        pipeline.set_uniform_1f (pipeline.get_uniform_location ("sigma"), sigma);
+        pipeline.set_uniform_1f (pipeline.get_uniform_location ("pixel_step"), pixel_step);
+        pipeline.set_uniform_float (pipeline.get_uniform_location ("direction"), 2, 1, direction);
     }
 
     private void update_clip_radius () {
@@ -238,6 +332,23 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
 
         setup_projection_matrix (round_framebuffer, new_width, new_height);
 
+        var source_texture = new Cogl.Texture2D.with_size (ctx, new_width, new_height);
+        source_framebuffer = new Cogl.Offscreen.with_texture (source_texture);
+        setup_projection_matrix (source_framebuffer, new_width, new_height);
+        vertical_pipeline.set_layer_texture (0, source_texture);
+
+        var vertical_texture = new Cogl.Texture2D.with_size (ctx, new_width, new_height);
+        vertical_framebuffer = new Cogl.Offscreen.with_texture (vertical_texture);
+        setup_projection_matrix (vertical_framebuffer, new_width, new_height);
+        horizontal_pipeline.set_layer_texture (0, vertical_texture);
+
+        var horizontal_texture = new Cogl.Texture2D.with_size (ctx, new_width, new_height);
+        horizontal_framebuffer = new Cogl.Offscreen.with_texture (horizontal_texture);
+        setup_projection_matrix (horizontal_framebuffer, new_width, new_height);
+        copy_pipeline.set_layer_texture (0, horizontal_texture);
+
+        buffers_built++;
+
         return true;
     }
 
@@ -286,25 +397,43 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
         float width, height;
         actor.get_size (out width, out height);
 
-        var blur_node = new Clutter.BlurNode (
-            (uint) (texture_width / downscale_factor),
-            (uint) (texture_height / downscale_factor),
-            real_blur_radius / downscale_factor
-        );
-        blur_node.add_rectangle ({
-            0.0f,
-            0.0f,
-            round_texture.get_width (),
-            round_texture.get_height ()
-        });
+        float blur_width = round_texture.get_width ();
+        float blur_height = round_texture.get_height ();
+        var sigma = real_blur_radius / downscale_factor / 2.0f;
 
         var round_node = new Clutter.LayerNode.to_framebuffer (round_framebuffer, round_pipeline);
-        round_node.add_child (blur_node);
         round_node.add_rectangle ({ 0.0f, 0.0f, width, height });
+
+        // Each node draws its children into its own buffer and that buffer into its parent's, so the tree reads
+        // backwards: the background goes to the source, then down, then across, then into the rounded corners
+        Clutter.PaintNode innermost;
+        if (sigma > float.EPSILON) {
+            set_blur_uniforms (vertical_pipeline, sigma, 0.0f, 1.0f, 1.0f / blur_height);
+            set_blur_uniforms (horizontal_pipeline, sigma, 1.0f, 0.0f, 1.0f / blur_width);
+
+            var copy_node = new Clutter.LayerNode.to_framebuffer (horizontal_framebuffer, copy_pipeline);
+            copy_node.add_rectangle ({ 0.0f, 0.0f, blur_width, blur_height });
+            round_node.add_child (copy_node);
+
+            var horizontal_node = new Clutter.LayerNode.to_framebuffer (vertical_framebuffer, horizontal_pipeline);
+            horizontal_node.add_rectangle ({ 0.0f, 0.0f, blur_width, blur_height });
+            copy_node.add_child (horizontal_node);
+
+            var vertical_node = new Clutter.LayerNode.to_framebuffer (source_framebuffer, vertical_pipeline);
+            vertical_node.add_rectangle ({ 0.0f, 0.0f, blur_width, blur_height });
+            horizontal_node.add_child (vertical_node);
+            innermost = vertical_node;
+        } else {
+            // Nothing to blur: the background goes straight to what is copied
+            var copy_node = new Clutter.LayerNode.to_framebuffer (horizontal_framebuffer, copy_pipeline);
+            copy_node.add_rectangle ({ 0.0f, 0.0f, blur_width, blur_height });
+            round_node.add_child (copy_node);
+            innermost = copy_node;
+        }
 
         node.add_child (round_node);
 
-        return blur_node;
+        return innermost;
     }
 
     private void add_actor_node (Clutter.PaintNode node) {
