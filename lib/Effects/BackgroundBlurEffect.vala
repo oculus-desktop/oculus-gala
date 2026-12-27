@@ -53,6 +53,7 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
         if (actor != null) {
             actor.notify["width"].disconnect (update_actor_size);
             actor.notify["height"].disconnect (update_actor_size);
+            Drawing.StyleManager.get_instance ().theme_changed.disconnect (update_clip_radius);
         }
 
         base.set_actor (new_actor);
@@ -62,6 +63,8 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
             actor.notify["height"].connect (update_actor_size);
             construct_pipelines ();
             update_actor_size ();
+            // Oculus: square under Tokyo, and following a change of theme
+            Drawing.StyleManager.get_instance ().theme_changed.connect (update_clip_radius);
         } else {
             background_pipeline = null;
             round_pipeline = null;
@@ -158,8 +161,6 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
         update_clip_radius ();
 
         notify["monitor-scale"].connect (update_clip_radius);
-        // Oculus: square under Tokyo, and following a change of theme
-        Drawing.StyleManager.get_instance ().theme_changed.connect (update_clip_radius);
     }
 
     private static Cogl.Pipeline create_texture_pipeline (Cogl.Context ctx) {
@@ -232,8 +233,17 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
     }
 
     private void update_clip_radius () {
+        // Gone while the effect is on no actor
+        if (round_pipeline == null) {
+            return;
+        }
+
         float[] _clip_radius = { Drawing.StyleManager.get_instance ().theme.radius ((int) clip_radius) * monitor_scale };
         round_pipeline.set_uniform_float (round_clip_radius_location, 1, 1, _clip_radius);
+
+        if (actor != null) {
+            actor.queue_redraw ();
+        }
     }
 
     private void update_actor_size () {

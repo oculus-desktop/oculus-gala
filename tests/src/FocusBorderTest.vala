@@ -11,6 +11,7 @@ public class Gala.FocusBorderTest : WindowTestCase {
         theme = new Settings ("io.elementary.settings-daemon.interface");
         add_test ("follows the focused window under Tokyo", test_follows_focus);
         add_test ("the screen's corners are square under Tokyo", test_screen_corners);
+        add_test ("a blur taken off its actor ignores a change of theme", test_detached_blur);
     }
 
     public override void tear_down () {
@@ -53,6 +54,23 @@ public class Gala.FocusBorderTest : WindowTestCase {
 
         theme.set_string ("theme", "watson");
         wait_for (() => border.window == null);
+    }
+
+    private void test_detached_blur () {
+        var actor = new Clutter.Actor () { width = 100, height = 100 };
+        stage.add_child (actor);
+        var effect = new BackgroundBlurEffect (18, 9, 1.0f);
+        var style = Drawing.StyleManager.get_instance ();
+
+        actor.add_effect (effect);
+        actor.remove_effect (effect);
+        theme.set_string ("theme", "tokyo");
+        wait_for (() => style.theme == Drawing.Theme.TOKYO);
+
+        actor.add_effect (effect);
+        theme.set_string ("theme", "watson");
+        wait_for (() => style.theme == Drawing.Theme.WATSON);
+        actor.destroy ();
     }
 
     /** A window that is on screen, and so in the stack that activating it raises it in. */
