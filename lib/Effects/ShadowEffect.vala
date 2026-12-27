@@ -122,6 +122,12 @@ public class Gala.ShadowEffect : Clutter.Effect {
             return;
         }
 
+        // Tokyo is flat: nothing casts a shadow
+        if (Drawing.StyleManager.get_instance ().theme == TOKYO) {
+            actor.continue_paint (context);
+            return;
+        }
+
         var bounding_box = get_bounding_box ();
         var width = (int) (bounding_box.x2 - bounding_box.x1);
         var height = (int) (bounding_box.y2 - bounding_box.y1);
