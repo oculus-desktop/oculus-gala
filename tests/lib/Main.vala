@@ -5,7 +5,9 @@
 
 namespace Gala {
     public int main (string[] args) {
+        TestRunner.register_test (typeof (AppSystemTest));
         TestRunner.register_test (typeof (ColorTest));
+        TestRunner.register_test (typeof (ShadowEffectTest));
         TestRunner.register_test (typeof (CustomCoglVapiTest));
         TestRunner.register_test (typeof (GestureControllerTest));
         TestRunner.register_test (typeof (PropertyTargetTest));

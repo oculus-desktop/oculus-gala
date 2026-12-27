@@ -3,6 +3,7 @@ src_tests = [
     'ContrastTest',
     'DimParentEffectTest',
     'DockIconsTest',
+    'HideTrackerTest',
     'WindowSpikeTest',
     'WindowTrackerTest',
     'TilingManagerTest',

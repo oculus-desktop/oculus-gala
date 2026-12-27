@@ -1,4 +1,5 @@
 lib_tests = [
+    'AppSystemTest',
     'BufferSurfaceTest',
     'ColorTest',
     'CustomCoglVapiTest',
@@ -7,6 +8,7 @@ lib_tests = [
     'PropertyTargetTest',
     'SessionSettingsTest',
     'SetupTest',
+    'ShadowEffectTest',
     'SwipeTriggerTest',
     'TransitionBuilderTest',
     'WineIconTest',

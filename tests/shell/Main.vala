@@ -6,6 +6,7 @@
 namespace Gala {
     public int main (string[] args) {
         TestRunner.register_test (typeof (ShellStartTest));
+        TestRunner.register_test (typeof (ShellEfficiencyTest));
         TestRunner.register_test (typeof (ShellGreeterTest));
         TestRunner.register_test (typeof (ShellServicesTest));
         TestRunner.register_test (typeof (ShellSessionTest));

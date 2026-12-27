@@ -9,6 +9,7 @@ namespace Gala {
         TestRunner.register_test (typeof (ContrastTest));
         TestRunner.register_test (typeof (DimParentEffectTest));
         TestRunner.register_test (typeof (DockIconsTest));
+        TestRunner.register_test (typeof (HideTrackerTest));
         TestRunner.register_test (typeof (WindowSpikeTest));
         TestRunner.register_test (typeof (WindowTrackerTest));
         TestRunner.register_test (typeof (TilingManagerTest));
