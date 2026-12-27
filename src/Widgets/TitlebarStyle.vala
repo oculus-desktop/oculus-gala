@@ -80,6 +80,7 @@ public struct Gala.TitlebarStyle {
         style.close_hover_icon = text;
 
         if (tokyo) {
+            style.text_shadow = none;
             style.close_hover = Drawing.Rgba (dark ? 0xf7768e : 0xb63737);
             style.close_hover_icon = Drawing.Rgba (dark ? 0x16161e : 0xffffff);
         }
