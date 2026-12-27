@@ -32,6 +32,8 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
     private bool attached = false;
     private bool connected = false;
     private int64 last_press_time = 0;
+    /* What draw() last used besides the size, which the canvas watches itself */
+    private int drawn_style = -1;
     private Gee.ArrayList<ResizeHandle> handles = new Gee.ArrayList<ResizeHandle> ();
 
     public ServerTitlebar (Meta.Window window) {
@@ -224,7 +226,12 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         title.set_position (inset, (HEIGHT - title.height) / 2);
         title.width = float.max (frame.width - 2 * inset, 0);
 
-        content.invalidate ();
+        // Also runs for every step of a drag, where nothing that is drawn changes
+        var style = (dark ? 1 : 0) | (flush ? 2 : 0);
+        if (style != drawn_style) {
+            drawn_style = style;
+            content.invalidate ();
+        }
     }
 
     /** Round the bottom of the client surface while floating; maximized and tiled windows stay square. */
