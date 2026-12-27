@@ -14,6 +14,8 @@ public class Gala.WorkspaceHideTracker : Object {
     private ComputeShouldHideOnWorkspace? compute_func = null;
     private double switch_workspace_progress = 0.0;
     private bool[] should_hide_on_workspace_cache = {};
+    private GenericSet<Meta.Workspace> moved_on = new GenericSet<Meta.Workspace> (null, null);
+    private uint recalculate_later = 0;
 
     public WorkspaceHideTracker (Meta.Display display, ComputeShouldHideOnWorkspace? compute_func) {
         Object (display: display);
@@ -47,8 +49,8 @@ public class Gala.WorkspaceHideTracker : Object {
             recalculate_workspace (window);
         }
 
-        window.position_changed.connect (recalculate_workspace);
-        window.size_changed.connect (recalculate_workspace);
+        window.position_changed.connect (queue_recalculate_workspace);
+        window.size_changed.connect (queue_recalculate_workspace);
         window.workspace_changed.connect (recalculate_all_workspaces);
         window.focused.connect (recalculate_workspace);
         window.notify["on-all-workspaces"].connect (recalculate_all_workspaces);
@@ -62,8 +64,8 @@ public class Gala.WorkspaceHideTracker : Object {
         var window = (Meta.Window) obj;
 
         window.notify["window-type"].disconnect (on_window_type_changed);
-        window.position_changed.disconnect (recalculate_workspace);
-        window.size_changed.disconnect (recalculate_workspace);
+        window.position_changed.disconnect (queue_recalculate_workspace);
+        window.size_changed.disconnect (queue_recalculate_workspace);
         window.workspace_changed.disconnect (recalculate_all_workspaces);
         window.focused.disconnect (recalculate_workspace);
         window.notify["on-all-workspaces"].disconnect (recalculate_all_workspaces);
@@ -136,6 +138,31 @@ public class Gala.WorkspaceHideTracker : Object {
 
     private void recalculate_workspace (Meta.Window window) {
         internal_recalculate_workspace (window.get_workspace (), true);
+    }
+
+    /** A dragged or resized window moves many times a frame; only where it is when the frame is drawn matters. */
+    private void queue_recalculate_workspace (Meta.Window window) {
+        unowned var workspace = window.get_workspace ();
+        if (workspace == null) {
+            return;
+        }
+
+        moved_on.add (workspace);
+        if (recalculate_later != 0) {
+            return;
+        }
+
+        recalculate_later = display.get_compositor ().get_laters ().add (BEFORE_REDRAW, () => {
+            recalculate_later = 0;
+            foreach (unowned var existing in display.get_workspace_manager ().get_workspaces ()) {
+                if (moved_on.contains (existing)) {
+                    internal_recalculate_workspace (existing, true);
+                }
+            }
+
+            moved_on.remove_all ();
+            return Source.REMOVE;
+        });
     }
 
     private void recalculate_workspace_pspec (Object obj, ParamSpec pspec) {

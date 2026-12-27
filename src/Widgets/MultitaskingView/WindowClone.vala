@@ -58,6 +58,9 @@ public class Gala.WindowClone : Widget, RootTarget {
         }
     }
 
+    /** The window moved since the targets were built. */
+    public bool targets_stale { get; private set; default = false; }
+
     private DragDropAction? drag_action = null;
     private Clutter.Clone? clone = null;
     private ShadowEffect? shadow_effect = null;
@@ -100,7 +103,7 @@ public class Gala.WindowClone : Widget, RootTarget {
         window.notify["maximized-horizontally"].connect (check_shadow_requirements);
         window.notify["maximized-vertically"].connect (check_shadow_requirements);
         window.notify["minimized"].connect (update_targets);
-        window.position_changed.connect (update_targets);
+        window.position_changed.connect (on_position_changed);
         window.size_changed.connect (() => request_reposition ());
 
         if (mode != MULTITASKING_VIEW) {
@@ -266,7 +269,25 @@ public class Gala.WindowClone : Widget, RootTarget {
         }
     }
 
+    /** The view is hidden most of the time, while windows are dragged about: catch up when it is shown. */
+    private void on_position_changed () {
+        if (mapped) {
+            update_targets ();
+        } else {
+            targets_stale = true;
+        }
+    }
+
+    public override void map () {
+        base.map ();
+
+        if (targets_stale) {
+            update_targets ();
+        }
+    }
+
     private void update_targets () {
+        targets_stale = false;
         remove_all_targets ();
 
         if (slot == null) {
