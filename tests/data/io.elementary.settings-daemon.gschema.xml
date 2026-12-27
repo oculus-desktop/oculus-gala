@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The theme key of oculus-settings-daemon, for tests where it isn't installed, or has no tokyo value yet -->
+<schemalist>
+  <enum id="DesktopTheme">
+    <value nick="watson" value="0"/>
+    <value nick="stained-glass" value="1"/>
+    <value nick="tokyo" value="2"/>
+  </enum>
+  <schema path="/io/elementary/settings-daemon/interface/" id="io.elementary.settings-daemon.interface">
+    <key enum="DesktopTheme" name="theme">
+      <default>'watson'</default>
+    </key>
+  </schema>
+</schemalist>

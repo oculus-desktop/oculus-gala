@@ -145,6 +145,7 @@ public class Gala.RoundedCornersEffect : Clutter.ShaderEffect {
         if (actor != null) {
             actor.notify["width"].disconnect (update_actor_size);
             actor.notify["height"].disconnect (update_actor_size);
+            Drawing.StyleManager.get_instance ().theme_changed.disconnect (update_clip_radius);
         }
 
         base.set_actor (new_actor);
@@ -152,6 +153,8 @@ public class Gala.RoundedCornersEffect : Clutter.ShaderEffect {
         if (actor != null) {
             actor.notify["width"].connect (update_actor_size);
             actor.notify["height"].connect (update_actor_size);
+            // Oculus: square under Tokyo, and following a change of theme
+            Drawing.StyleManager.get_instance ().theme_changed.connect (update_clip_radius);
 
             update_clip_radius ();
             update_actor_size ();
@@ -160,7 +163,9 @@ public class Gala.RoundedCornersEffect : Clutter.ShaderEffect {
     }
 
     private void update_clip_radius () requires (actor != null) {
-        set_uniform_value ("clip_radius", Utils.scale_to_int (clip_radius, monitor_scale));
+        var radius = Drawing.StyleManager.get_instance ().theme.radius (clip_radius);
+        set_uniform_value ("clip_radius", Utils.scale_to_int (radius, monitor_scale));
+        actor.queue_redraw ();
     }
 
     private void update_actor_size () requires (actor != null) {

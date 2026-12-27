@@ -3,3 +3,5 @@ mutter-tests
 python3-dbus
 python3-dbusmock
 python3-gobject
+# the icons of the server-side titlebar buttons
+elementary-icon-theme

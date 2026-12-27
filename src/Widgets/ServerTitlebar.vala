@@ -4,8 +4,9 @@
  * Oculus Desktop: titlebar drawn by the compositor for server-side decorated windows.
  * Downstream only; see ServerDecorations.vala for why and the removal condition.
  *
- * Colours, radii and shadows follow the elementary GTK stylesheet (headerbar, windowcontrols, window.csd)
- * so a decorated Qt or SDL window sits next to native Pantheon windows without looking foreign.
+ * Colours, radii and shadows follow the elementary GTK stylesheet (headerbar, windowcontrols, window.csd) under
+ * each theme, see TitlebarStyle.vala, so a decorated Qt or SDL window sits next to native windows without looking
+ * foreign.
  * All sizes are logical pixels: mutter lays windows out in logical coordinates and scales the result.
  */
 
@@ -15,11 +16,11 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
     /** Set by the WindowManager; the Display binding has no show_window_menu to go through mutter. */
     public static unowned WindowMenuManager? window_menu_manager = null;
 
-    private const int BUTTON_SIZE = 28;
+    private const int BUTTON_SIZE = 26;
     private const int ICON_SIZE = 16;
-    private const int BUTTON_SPACING = 4;
+    private const int BUTTON_SPACING = 6;
     private const int PADDING = 6;
-    private const double CORNER_RADIUS = 8;
+    private const int BLUR_RADIUS = 12;
     private const int64 DOUBLE_CLICK_MS = 400;
 
     public Meta.Window window { get; construct; }
@@ -27,6 +28,11 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
     private Gala.Text title;
     private Gee.ArrayList<TitlebarButton> buttons = new Gee.ArrayList<TitlebarButton> ();
     private Clutter.Actor shadow;
+    private ShadowEffect? shadow_effect = null;
+    private Clutter.Actor blur;
+    private BackgroundBlurEffect? blur_effect = null;
+    private WindowOutline outline = new WindowOutline ();
+    private TitlebarStyle style;
     private RoundedCornersEffect? corners = null;
     private unowned Clutter.Actor? surface_actor = null;
     private bool attached = false;
@@ -45,6 +51,7 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
             ellipsize = Pango.EllipsizeMode.END,
             line_alignment = Pango.Alignment.CENTER,
             shadow_offset_y = 1,
+            system_size = true,
             bold = true
         };
         add_child (title);
@@ -57,12 +64,12 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         }
 
         shadow = new Clutter.Actor ();
+        blur = new Clutter.Actor () { visible = false };
 
         foreach (var op in new Meta.GrabOp[] { RESIZING_N, RESIZING_S, RESIZING_E, RESIZING_W,
                                                RESIZING_NW, RESIZING_NE, RESIZING_SW, RESIZING_SE }) {
             handles.add (new ResizeHandle (window, op));
         }
-        Drawing.StyleManager.get_instance ().notify["prefers-color-scheme"].connect (update);
     }
 
     private float get_window_scale () {
@@ -70,12 +77,21 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         return display.get_monitor_scale (Utils.get_window_monitor (window));
     }
 
-    private static bool is_dark () {
-        return Drawing.StyleManager.get_instance ().prefers_color_scheme == DARK;
+    /** Maximized or tiled to a side of the screen, where GTK squares the corners too. */
+    private bool is_flush () {
+        return window.is_fullscreen () || window.maximized_horizontally || window.maximized_vertically;
     }
 
-    private bool is_flush () {
+    private bool is_maximized () {
         return window.is_fullscreen () || (window.maximized_horizontally && window.maximized_vertically);
+    }
+
+    private TitlebarStyle current_style () {
+        var style_manager = Drawing.StyleManager.get_instance ();
+        return TitlebarStyle.create (
+            style_manager.theme, style_manager.prefers_color_scheme == DARK, window.appears_focused,
+            style_manager.high_contrast, style_manager.accent_name
+        );
     }
 
     /** Reserves the titlebar space in the window's frame and shows the bar. */
@@ -92,14 +108,20 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
                 window_actor.add_child (this);
                 // The shadow goes below the surface so it only shows around the frame
                 window_actor.insert_child_below (shadow, null);
+                window_actor.insert_child_above (blur, shadow);
+                window_actor.add_child (outline);
                 foreach (var handle in handles) {
                     window_actor.add_child (handle);
                 }
-                shadow.add_effect (new ShadowEffect ("window", get_window_scale ()));
+                shadow_effect = new ShadowEffect ("window", get_window_scale ()) { border_radius = 6 };
+                shadow.add_effect (shadow_effect);
                 surface_actor = null;
                 for (var child = window_actor.get_first_child (); child != null; child = child.get_next_sibling ()) {
-                    if (child != this && child != shadow) { // the only other child of a Wayland window actor is its surface
+                    if (child != this && child != shadow && child != blur && child != outline
+                        && !(child is ResizeHandle) && !(child is WindowOutline)) { // the only other child of a Wayland window actor is its surface
                         surface_actor = child;
+                        // It may be gone before the decoration object is, as the client goes away
+                        child.destroy.connect (on_surface_destroyed);
                         break;
                     }
                 }
@@ -114,6 +136,10 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
                 window.notify["appears-focused"].connect (update);
                 window.notify["maximized-horizontally"].connect (update);
                 window.notify["maximized-vertically"].connect (update);
+                unowned var style_manager = Drawing.StyleManager.get_instance ();
+                style_manager.theme_changed.connect (update);
+                style_manager.notify["prefers-color-scheme"].connect (update);
+                GameMode.get_default ().notify["active"].connect (update);
             }
 
             update ();
@@ -131,6 +157,10 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
             window.notify["appears-focused"].disconnect (update);
             window.notify["maximized-horizontally"].disconnect (update);
             window.notify["maximized-vertically"].disconnect (update);
+            unowned var style_manager = Drawing.StyleManager.get_instance ();
+            style_manager.theme_changed.disconnect (update);
+            style_manager.notify["prefers-color-scheme"].disconnect (update);
+            GameMode.get_default ().notify["active"].disconnect (update);
         }
 
         var parent = get_parent ();
@@ -138,10 +168,16 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
             parent.remove_child (this);
         }
 
-        parent = shadow.get_parent ();
-        if (parent != null) {
-            parent.remove_child (shadow);
+        foreach (var actor in new Clutter.Actor[] { shadow, blur, outline }) {
+            parent = actor.get_parent ();
+            if (parent != null) {
+                parent.remove_child (actor);
+            }
         }
+        shadow.clear_effects ();
+        blur.clear_effects ();
+        shadow_effect = null;
+        blur_effect = null;
 
         foreach (var handle in handles) {
             parent = handle.get_parent ();
@@ -150,11 +186,19 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
             }
         }
 
-        if (corners != null && surface_actor != null) {
-            surface_actor.remove_effect (corners);
+        if (surface_actor != null) {
+            surface_actor.destroy.disconnect (on_surface_destroyed);
+            if (corners != null) {
+                surface_actor.remove_effect (corners);
+            }
         }
         corners = null;
         surface_actor = null;
+    }
+
+    private void on_surface_destroyed () {
+        surface_actor = null;
+        corners = null;
     }
 
     private void update () {
@@ -162,32 +206,39 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
             return;
         }
 
+        style = current_style ();
         var flush = is_flush ();
         visible = !window.is_fullscreen ();
-        shadow.visible = !flush;
+        shadow.visible = !is_maximized ();
+        shadow_effect.shadow_opacity = style.shadow_opacity;
+        shadow.queue_redraw ();
         update_corners (flush);
 
         var frame = window.get_frame_rect ();
         var buffer = window.get_buffer_rect ();
+        float x = frame.x - buffer.x;
+        float y = frame.y - buffer.y;
 
-        set_position (frame.x - buffer.x, frame.y - buffer.y);
-        set_size (frame.width, HEIGHT);
-        shadow.set_position (frame.x - buffer.x, frame.y - buffer.y);
+        set_position (x, y);
+        // One row over the content, where a header bar draws the line under it
+        set_size (frame.width, HEIGHT + 1);
+        shadow.set_position (x, y);
         shadow.set_size (frame.width, frame.height);
+        update_blur (flush, x, y, frame.width);
+
+        outline.visible = !is_maximized ();
+        outline.place (x, y, frame.width, frame.height, style.outline, 1, flush ? 0 : style.corner_radius);
 
         var can_resize = !flush && window.allows_resize ();
         foreach (var handle in handles) {
             handle.visible = can_resize;
-            handle.place (frame.x - buffer.x, frame.y - buffer.y, frame.width, frame.height);
+            handle.place (x, y, frame.width, frame.height);
         }
 
-        var dark = is_dark ();
         var focused = window.appears_focused;
-        uint8 text_alpha = focused ? 255 : 128;
-        title.color = dark ? Cogl.Color () { red = 255, green = 255, blue = 255, alpha = text_alpha }
-                           : Cogl.Color () { red = 51, green = 51, blue = 51, alpha = text_alpha };
-        title.shadow_color = dark ? Cogl.Color () { red = 0, green = 0, blue = 0, alpha = 170 }
-                                  : Cogl.Color () { red = 255, green = 255, blue = 255, alpha = 128 };
+        // As a header bar in the background, the title keeps its colour and only the controls fade
+        title.color = style.text.to_cogl ();
+        title.shadow_color = style.text_shadow.to_cogl ();
         title.text = window.title ?? "";
 
         var layout = Meta.Prefs.get_button_layout ();
@@ -201,9 +252,9 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
 
         foreach (var function in layout.left_buttons) {
             var button = button_for (function);
-            if (button != null) {
+            if (button != null && offers (function)) {
                 button.visible = true;
-                button.set_state (dark, focused, window.is_maximized ());
+                button.set_state (style, focused, window.is_maximized ());
                 button.set_position (left, top);
                 left += BUTTON_SIZE + BUTTON_SPACING;
             }
@@ -212,9 +263,9 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         // Right buttons are listed left to right in the layout; place them from the right edge
         for (int i = layout.right_buttons.length - 1; i >= 0; i--) {
             var button = button_for (layout.right_buttons[i]);
-            if (button != null) {
+            if (button != null && offers (layout.right_buttons[i])) {
                 button.visible = true;
-                button.set_state (dark, focused, window.is_maximized ());
+                button.set_state (style, focused, window.is_maximized ());
                 right -= BUTTON_SIZE;
                 button.set_position (right, top);
                 right -= BUTTON_SPACING;
@@ -234,6 +285,30 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         }
     }
 
+    /** No maximize button on a window that can't be resized. */
+    private bool offers (Meta.ButtonFunction function) {
+        return function != MAXIMIZE || window.can_maximize () || window.is_maximized ();
+    }
+
+    /** The accent stained glass is see-through, over what is behind the window, blurred. */
+    private void update_blur (bool flush, float x, float y, float width) {
+        blur.visible = style.blur && visible && !GameMode.get_default ().active;
+        if (!blur.visible) {
+            return;
+        }
+
+        var radius = flush ? 0 : style.corner_radius;
+        if (blur_effect == null || blur_effect.clip_radius != radius) {
+            blur.clear_effects ();
+            blur_effect = new BackgroundBlurEffect (BLUR_RADIUS, radius, 1.0f);
+            blur.add_effect (blur_effect);
+        }
+
+        blur.set_position (x, y);
+        // Reaches under the content, so that only the top corners show as rounded
+        blur.set_size (width, HEIGHT + radius);
+    }
+
     /** Round the bottom of the client surface while floating; maximized and tiled windows stay square. */
     private void update_corners (bool flush) {
         if (surface_actor == null) {
@@ -246,7 +321,8 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
                 corners = null;
             }
         } else if (corners == null) {
-            corners = new RoundedCornersEffect ((int) CORNER_RADIUS, get_window_scale ()) { round_top = false };
+            // The effect itself squares them under Tokyo
+            corners = new RoundedCornersEffect (6, get_window_scale ()) { round_top = false };
             surface_actor.add_effect (corners);
         }
     }
@@ -256,38 +332,60 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         cr.paint ();
         cr.set_operator (Cairo.Operator.OVER);
 
-        var dark = is_dark ();
-        var radius = is_flush () ? 0.0 : CORNER_RADIUS;
+        if (!attached) {
+            return;
+        }
 
-        // headerbar { background-color: @color_primary; border-radius: 0.5rem 0.5rem 0 0 }
+        var background = style.background;
+        if (GameMode.get_default ().active) {
+            background.a = 1;
+        }
+
+        var radius = is_flush () ? 0.0 : (double) style.corner_radius;
+        height = HEIGHT;
+
         cr.new_sub_path ();
         cr.arc (radius, radius, radius, Math.PI, 3 * Math.PI / 2);
         cr.arc (width - radius, radius, radius, 3 * Math.PI / 2, 0);
         cr.line_to (width, height);
         cr.line_to (0, height);
         cr.close_path ();
-        if (dark) {
-            cr.set_source_rgb (0x2a / 255.0, 0x2a / 255.0, 0x2a / 255.0);
-        } else {
-            cr.set_source_rgb (0xdf / 255.0, 0xdf / 255.0, 0xdf / 255.0);
-        }
+        set_source (cr, background);
         cr.fill_preserve ();
         cr.save ();
         cr.clip ();
 
-        // inset 0 1px 0 0 alpha(@highlight_color, 0.3) on the top edge, 0 -1px 0 0 alpha(.., 0.2) at the bottom
-        cr.set_source_rgba (1, 1, 1, 0.3);
+        var sheen = new Cairo.Pattern.linear (0, 0, 0, height);
+        sheen.add_color_stop_rgba (0, style.gradient_top.r, style.gradient_top.g, style.gradient_top.b, style.gradient_top.a);
+        sheen.add_color_stop_rgba (
+            1, style.gradient_bottom.r, style.gradient_bottom.g, style.gradient_bottom.b, style.gradient_bottom.a
+        );
+        cr.set_source (sheen);
+        cr.paint ();
+
+        set_source (cr, style.highlight_side);
+        cr.rectangle (0, 1, 1, height - 2);
+        cr.rectangle (width - 1, 1, 1, height - 2);
+        cr.fill ();
+        set_source (cr, style.highlight_top);
         cr.rectangle (0, 0, width, 1);
         cr.fill ();
-        cr.set_source_rgba (1, 1, 1, 0.2);
-        cr.rectangle (0, height - 2, width, 1);
-        cr.fill ();
-
-        // border-bottom: 1px solid @borders
-        cr.set_source_rgba (0, 0, 0, dark ? 0.75 : 0.2);
+        set_source (cr, style.highlight_bottom);
         cr.rectangle (0, height - 1, width, 1);
         cr.fill ();
         cr.restore ();
+
+        set_source (cr, style.separator);
+        cr.rectangle (0, HEIGHT, width, 1);
+        cr.fill ();
+        // The bar's drop shadow onto the content
+        cr.set_source_rgba (0, 0, 0, 0.1);
+        cr.rectangle (0, HEIGHT, width, 1);
+        cr.fill ();
+    }
+
+    private static void set_source (Cairo.Context cr, Drawing.Rgba color) {
+        cr.set_source_rgba (color.r, color.g, color.b, color.a);
     }
 
     private TitlebarButton? button_for (Meta.ButtonFunction function) {
@@ -300,7 +398,8 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
     }
 
     private void on_button (int button_function) {
-        var time = window.get_display ().get_current_time ();
+        // A gesture is recognised outside the event it came from, where there is no current time to ping the window with
+        var time = window.get_display ().get_current_time_roundtrip ();
         switch ((Meta.ButtonFunction) button_function) {
             case CLOSE:
                 window.delete (time);
@@ -421,14 +520,15 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         }
     }
 
-    /** One of close, minimize and maximize, drawn like a symbolic icon in a windowcontrols button. */
+    /** One of close, minimize and maximize: a symbolic icon of the icon theme in a windowcontrols button. */
     private class TitlebarButton : Gala.CanvasActor {
         public signal void triggered (int function); // a Meta.ButtonFunction; the enum has no GType
 
         public Meta.ButtonFunction function;
 
         private Clutter.ClickGesture click;
-        private bool dark = false;
+        private TitlebarStyle style;
+        private bool hovered = false;
         private bool focused = true;
         private bool maximized = false;
 
@@ -443,15 +543,34 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
             click.notify["pressed"].connect (() => content.invalidate ());
         }
 
-        public void set_state (bool dark, bool focused, bool maximized) {
-            if (this.dark == dark && this.focused == focused && this.maximized == maximized) {
-                return;
-            }
-
-            this.dark = dark;
+        public void set_state (TitlebarStyle style, bool focused, bool maximized) {
+            this.style = style;
             this.focused = focused;
             this.maximized = maximized;
             content.invalidate ();
+        }
+
+        public override bool enter_event (Clutter.Event event) {
+            hovered = true;
+            content.invalidate ();
+            return Clutter.EVENT_PROPAGATE;
+        }
+
+        public override bool leave_event (Clutter.Event event) {
+            hovered = false;
+            content.invalidate ();
+            return Clutter.EVENT_PROPAGATE;
+        }
+
+        private string icon_name () {
+            switch (function) {
+                case CLOSE:
+                    return "window-close-symbolic";
+                case MINIMIZE:
+                    return "window-minimize-symbolic";
+                default:
+                    return maximized ? "window-restore-symbolic" : "window-maximize-symbolic";
+            }
         }
 
         protected override void draw (Cairo.Context cr, int width, int height) {
@@ -459,82 +578,73 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
             cr.paint ();
             cr.set_operator (Cairo.Operator.OVER);
 
-            // windowcontrols button:active { background: rgba(51, 51, 51, 0.15) }
-            if (click.pressed) {
-                cr.arc (width - 8.0, 8.0, 8.0, -Math.PI / 2, 0);
-                cr.arc (width - 8.0, height - 8.0, 8.0, 0, Math.PI / 2);
-                cr.arc (8.0, height - 8.0, 8.0, Math.PI / 2, Math.PI);
-                cr.arc (8.0, 8.0, 8.0, Math.PI, 3 * Math.PI / 2);
-                cr.close_path ();
-                if (dark) {
-                    cr.set_source_rgba (1, 1, 1, 0.15);
-                } else {
-                    cr.set_source_rgba (0.2, 0.2, 0.2, 0.15);
-                }
+            var close = function == CLOSE;
+            var icon_color = style.text.fade (focused ? 1 : 0.5);
+
+            if (click.pressed || hovered) {
+                var background = close ? style.close_hover : (click.pressed ? style.pressed : style.hover);
+                Drawing.Utilities.cairo_rounded_rectangle (cr, 0, 0, width, height, style.button_radius);
+                set_source (cr, background);
                 cr.fill ();
+                if (close) {
+                    icon_color = style.close_hover_icon;
+                }
             }
 
-            cr.translate ((width - ICON_SIZE) / 2.0, (height - ICON_SIZE) / 2.0);
-            cr.set_line_width (2);
-            cr.set_line_cap (Cairo.LineCap.ROUND);
-            cr.set_line_join (Cairo.LineJoin.ROUND);
-
-            // -gtk-icon-shadow: 0 1px, then the glyph itself
-            cr.save ();
-            cr.translate (0, 1);
-            cr.set_source_rgba (dark ? 0 : 1, dark ? 0 : 1, dark ? 0 : 1, dark ? 0.67 : 0.5);
-            draw_glyph (cr);
-            cr.restore ();
-
-            var alpha = focused ? 1.0 : 0.5;
-            if (dark) {
-                cr.set_source_rgba (1, 1, 1, alpha);
-            } else {
-                cr.set_source_rgba (0.2, 0.2, 0.2, alpha);
+            var scale = get_resource_scale ();
+            var icon = load_icon (icon_name (), (int) Math.ceilf (ICON_SIZE * scale));
+            if (icon == null) {
+                return;
             }
-            draw_glyph (cr);
+
+            var x = (width - ICON_SIZE) / 2;
+            var y = (height - ICON_SIZE) / 2;
+            // -gtk-icon-shadow: 0 1px, then the icon itself
+            if (!(hovered && close)) {
+                paint_icon (cr, icon, x, y + 1, scale, style.text_shadow);
+            }
+            paint_icon (cr, icon, x, y, scale, icon_color);
         }
 
-        /** Symbolic-style glyphs on a 16px grid. */
-        private void draw_glyph (Cairo.Context cr) {
-            switch (function) {
-                case CLOSE:
-                    cr.move_to (4, 4);
-                    cr.line_to (12, 12);
-                    cr.move_to (12, 4);
-                    cr.line_to (4, 12);
-                    break;
-                case MINIMIZE:
-                    cr.move_to (4, 11);
-                    cr.line_to (12, 11);
-                    break;
-                default:
-                    if (maximized) { // restore: arrows pointing at the centre
-                        cr.move_to (10, 3);
-                        cr.line_to (10, 6);
-                        cr.line_to (13, 6);
-                        cr.move_to (10, 6);
-                        cr.line_to (14, 2);
-                        cr.move_to (6, 13);
-                        cr.line_to (6, 10);
-                        cr.line_to (3, 10);
-                        cr.move_to (6, 10);
-                        cr.line_to (2, 14);
-                    } else { // maximize: arrows pointing at the corners
-                        cr.move_to (9, 3);
-                        cr.line_to (13, 3);
-                        cr.line_to (13, 7);
-                        cr.move_to (13, 3);
-                        cr.line_to (8.5, 7.5);
-                        cr.move_to (7, 13);
-                        cr.line_to (3, 13);
-                        cr.line_to (3, 9);
-                        cr.move_to (3, 13);
-                        cr.line_to (7.5, 8.5);
-                    }
-                    break;
+        private static void paint_icon (
+            Cairo.Context cr, Gdk.Pixbuf icon, int x, int y, float scale, Drawing.Rgba color
+        ) {
+            cr.save ();
+            cr.translate (x, y);
+            cr.scale (1 / scale, 1 / scale);
+            // The icon's shape, in the colour asked for
+            cr.push_group ();
+            Gdk.cairo_set_source_pixbuf (cr, icon, 0, 0);
+            cr.paint ();
+            var shape = cr.pop_group ();
+            set_source (cr, color);
+            cr.mask (shape);
+            cr.restore ();
+        }
+
+        private static Gtk.IconTheme? icon_theme = null;
+
+        private static Gdk.Pixbuf? load_icon (string name, int pixels) {
+            if (icon_theme == null) {
+                icon_theme = new Gtk.IconTheme () { theme_name = "elementary" };
             }
-            cr.stroke ();
+
+            // Looking up an icon no theme has, not even image-missing, never returns (see Gala.Icon)
+            if (!icon_theme.has_icon (name)) {
+                return null;
+            }
+
+            var file = icon_theme.lookup_icon (name, null, pixels, 1, NONE, 0).file;
+            if (file == null) {
+                return null;
+            }
+
+            try {
+                return new Gdk.Pixbuf.from_stream_at_scale (file.read (), pixels, pixels, true);
+            } catch (Error e) {
+                warning ("Could not load the titlebar icon %s: %s", name, e.message);
+                return null;
+            }
         }
     }
 }

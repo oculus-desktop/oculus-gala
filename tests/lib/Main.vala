@@ -13,6 +13,7 @@ namespace Gala {
         TestRunner.register_test (typeof (PropertyTargetTest));
         TestRunner.register_test (typeof (SetupTest));
         TestRunner.register_test (typeof (SwipeTriggerTest));
+        TestRunner.register_test (typeof (ThemeTest));
         TestRunner.register_test (typeof (TransitionBuilderTest));
         TestRunner.register_test (typeof (BufferSurfaceTest));
         TestRunner.register_test (typeof (GameModeTest));

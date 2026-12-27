@@ -26,6 +26,18 @@ public class Gala.Text : Clutter.Actor {
         }
     }
 
+    /** Oculus: the size of the system font as it is set, not Gala's larger one. For titlebars. */
+    private bool _system_size = false;
+    public bool system_size {
+        get {
+            return _system_size;
+        }
+        set {
+            _system_size = value;
+            set_system_font_name ();
+        }
+    }
+
     public Cogl.Color shadow_color {
         get { return shadow_actor.color; }
         set {
@@ -70,6 +82,11 @@ public class Gala.Text : Clutter.Actor {
     private void set_system_font_name () {
         var name = gnome_interface_settings.get_string ("font-name").split (" ");
         var last_element_index = name.length - 1;
+
+        if (system_size) {
+            text_actor.font_name = string.joinv (" ", name);
+            return;
+        }
 
         if (int.try_parse (name[last_element_index])) { // if last element is a font-size
             name[last_element_index] = "12"; // hardcode size (can be changed later if needed)

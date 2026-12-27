@@ -30,12 +30,15 @@ public class Gala.BackgroundManager : Meta.BackgroundGroup, Gala.BackgroundManag
 
     construct {
         background_source = BackgroundCache.get_default ().get_background_source (display);
+        // Oculus: the screen's corners are square under Tokyo
+        Drawing.StyleManager.get_instance ().theme_changed.connect (update_corner_radius);
         update_background_actor (false);
 
         destroy.connect (on_destroy);
     }
 
     private void on_destroy () {
+        Drawing.StyleManager.get_instance ().theme_changed.disconnect (update_corner_radius);
         BackgroundCache.get_default ().release_background_source ();
         background_source = null;
 
@@ -47,6 +50,18 @@ public class Gala.BackgroundManager : Meta.BackgroundGroup, Gala.BackgroundManag
         if (background_actor != null) {
             background_actor.destroy ();
             background_actor = null;
+        }
+    }
+
+    private int screen_corner_radius () {
+        var radius = Drawing.StyleManager.get_instance ().theme.radius (6);
+        return Utils.scale_to_int (radius, Utils.get_ui_scaling_factor (display, monitor_index));
+    }
+
+    private void update_corner_radius () {
+        if (rounded_corners && background_actor != null) {
+            ((Meta.BackgroundContent) background_actor.content).rounded_clip_radius = screen_corner_radius ();
+            background_actor.queue_redraw ();
         }
     }
 
@@ -104,7 +119,7 @@ public class Gala.BackgroundManager : Meta.BackgroundGroup, Gala.BackgroundManag
                 };
 
                 new_content.set_rounded_clip_bounds (clip_bounds);
-                new_content.rounded_clip_radius = Utils.scale_to_int (6, Utils.get_ui_scaling_factor (display, monitor_index));
+                new_content.rounded_clip_radius = screen_corner_radius ();
             }
 
             swap_background_actor (animate);
@@ -130,7 +145,7 @@ public class Gala.BackgroundManager : Meta.BackgroundGroup, Gala.BackgroundManag
                 };
 
                 new_content.set_rounded_clip_bounds (clip_bounds);
-                new_content.rounded_clip_radius = Utils.scale_to_int (6, Utils.get_ui_scaling_factor (display, monitor_index));
+                new_content.rounded_clip_radius = screen_corner_radius ();
             }
 
             swap_background_actor (animate);

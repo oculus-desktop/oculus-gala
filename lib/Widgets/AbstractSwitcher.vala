@@ -68,6 +68,8 @@ public abstract class Gala.AbstractSwitcher : CanvasActor {
 
         // Redraw the components if the colour scheme changes.
         style_manager.notify["prefers-color-scheme"].connect (content.invalidate);
+        // Oculus: square under Tokyo
+        style_manager.theme_changed.connect (content.invalidate);
 
         notify["opacity"].connect (() => visible = opacity != 0);
     }
@@ -133,7 +135,7 @@ public abstract class Gala.AbstractSwitcher : CanvasActor {
             ctx,
             stroke_width / 2.0, stroke_width / 2.0,
             width - stroke_width, height - stroke_width,
-            Utils.scale_to_int (9, monitor_scale)
+            Utils.scale_to_int (style_manager.theme.radius (9), monitor_scale)
         );
 
         ctx.set_source_rgba (
@@ -158,7 +160,7 @@ public abstract class Gala.AbstractSwitcher : CanvasActor {
             ctx, stroke_width * 1.5, stroke_width * 1.5,
             width - stroke_width * 3,
             height - stroke_width * 3,
-            Utils.scale_to_int (8, monitor_scale)
+            Utils.scale_to_int (style_manager.theme.radius (8), monitor_scale)
         );
 
         ctx.set_line_width (stroke_width);

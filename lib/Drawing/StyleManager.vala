@@ -54,11 +54,25 @@ public class Gala.Drawing.StyleManager : Object {
     public Cogl.Color theme_accent_color { get; private set; default = { 0, 0, 0, ACCENT_COLOR_ALPHA }; }
     public ReducedMotion reduced_motion { get; private set; default = NO_PREFERENCE; }
 
+    /* Oculus: the desktop theme, and what it needs to be drawn */
+    public Theme theme { get; private set; default = WATSON; }
+    /** The accent as the GTK theme that the settings daemon set names it */
+    public string accent_name { get; private set; default = Accent.DEFAULT; }
+    public bool high_contrast { get; private set; default = false; }
+    /** One of the three changed */
+    public signal void theme_changed ();
+
+    private Settings? theme_settings;
+    private Settings? interface_settings;
+    private Settings? a11y_settings;
+
     private PantheonAccountsService? pantheon_proxy;
     private SettingsDaemonAccountsService? settings_daemon_proxy;
     private Portal? portal_proxy;
 
     construct {
+        watch_theme ();
+
         Bus.watch_name (
             SYSTEM, FDO_ACCOUNTS_NAME, NONE,
             () => connect_to_accounts_service.begin (),
@@ -73,6 +87,45 @@ public class Gala.Drawing.StyleManager : Object {
             () => on_portal_appeared.begin (),
             () => portal_proxy = null
         );
+    }
+
+    /** The settings of a schema that has the key, or null: the theme key is not in every installed schema. */
+    private static Settings? settings_with (string schema_id, string key) {
+        var schema = SettingsSchemaSource.get_default ()?.lookup (schema_id, true);
+        return schema != null && schema.has_key (key) ? new Settings (schema_id) : null;
+    }
+
+    private void watch_theme () {
+        theme_settings = settings_with ("io.elementary.settings-daemon.interface", "theme");
+        interface_settings = settings_with ("org.gnome.desktop.interface", "gtk-theme");
+        a11y_settings = settings_with ("org.gnome.desktop.a11y.interface", "high-contrast");
+
+        if (theme_settings != null) {
+            theme_settings.changed["theme"].connect (update_theme);
+        }
+        if (interface_settings != null) {
+            interface_settings.changed["gtk-theme"].connect (update_theme);
+        }
+        if (a11y_settings != null) {
+            a11y_settings.changed["high-contrast"].connect (update_theme);
+        }
+        update_theme ();
+    }
+
+    private void update_theme () {
+        var new_theme = theme_settings != null ? Theme.from_string (theme_settings.get_string ("theme")) : Theme.WATSON;
+        var new_accent = interface_settings != null
+            ? Accent.from_gtk_theme (interface_settings.get_string ("gtk-theme")) : Accent.DEFAULT;
+        var new_high_contrast = a11y_settings != null && a11y_settings.get_boolean ("high-contrast");
+
+        if (new_theme == theme && new_accent == accent_name && new_high_contrast == high_contrast) {
+            return;
+        }
+
+        theme = new_theme;
+        accent_name = new_accent;
+        high_contrast = new_high_contrast;
+        theme_changed ();
     }
 
     private async void connect_to_accounts_service () {

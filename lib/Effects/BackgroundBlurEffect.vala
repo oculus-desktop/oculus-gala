@@ -158,6 +158,8 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
         update_clip_radius ();
 
         notify["monitor-scale"].connect (update_clip_radius);
+        // Oculus: square under Tokyo, and following a change of theme
+        Drawing.StyleManager.get_instance ().theme_changed.connect (update_clip_radius);
     }
 
     private static Cogl.Pipeline create_texture_pipeline (Cogl.Context ctx) {
@@ -230,7 +232,7 @@ public class Gala.BackgroundBlurEffect : Clutter.Effect {
     }
 
     private void update_clip_radius () {
-        float[] _clip_radius = { clip_radius * monitor_scale };
+        float[] _clip_radius = { Drawing.StyleManager.get_instance ().theme.radius ((int) clip_radius) * monitor_scale };
         round_pipeline.set_uniform_float (round_clip_radius_location, 1, 1, _clip_radius);
     }
 

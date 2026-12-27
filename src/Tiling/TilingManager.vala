@@ -1128,7 +1128,9 @@ public class Gala.Tiling.TilingManager : Object {
     /** Draws a frame around the focused tiled window, or removes it when there is none. */
     private void update_hint () {
         unowned var window = display.focus_window;
-        if (window == null || !settings.active_hint || suspended || grabbing != null || !is_tiled (window)) {
+        // Under Tokyo the focused window has its accent border already, tiled or not
+        if (window == null || !settings.active_hint || suspended || grabbing != null || !is_tiled (window)
+            || Drawing.StyleManager.get_instance ().theme == TOKYO) {
             hide_hint ();
             return;
         }

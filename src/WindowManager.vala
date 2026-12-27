@@ -111,6 +111,7 @@ namespace Gala {
 
         private GLib.Settings behavior_settings;
         private Tiling.TilingManager tiling_manager;
+        private FocusBorder focus_border;
 
         private Gee.Map<Meta.Window, WindowGroup> overridden_window_group = new Gee.HashMap<Meta.Window, WindowGroup> ();
 
@@ -126,6 +127,7 @@ namespace Gala {
             Utils.get_clutter_backend_from_display (get_display ()).set_input_method (input_method);
             ShellClientsManager.init (this, input_method);
             BlurManager.init (this);
+            focus_border = new FocusBorder (get_display ());
             vrr_manager = new VrrManager (get_display ());
             daemon_manager = new DaemonManager (get_display ());
             window_menu_manager = new WindowMenuManager (this, daemon_manager);

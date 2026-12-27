@@ -10,6 +10,7 @@ lib_tests = [
     'SetupTest',
     'ShadowEffectTest',
     'SwipeTriggerTest',
+    'ThemeTest',
     'TransitionBuilderTest',
     'WineIconTest',
 ]
@@ -34,6 +35,14 @@ lib_test_executable = executable(
 )
 
 foreach test : lib_tests
-    test(test, dbus_runner, args: ['--', lib_test_executable, 'Gala' + test], suite: ['Gala', 'Gala/lib'], is_parallel: true)
+    test(
+        test,
+        dbus_runner,
+        args: ['--', lib_test_executable, 'Gala' + test],
+        env: {'GSETTINGS_SCHEMA_DIR': theme_schema_dir},
+        depends: theme_schema,
+        suite: ['Gala', 'Gala/lib'],
+        is_parallel: true
+    )
 endforeach
 

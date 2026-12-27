@@ -22,6 +22,8 @@ common_test_sources = files(
     'TestRunner.vala',
 )
 
+# The theme setting, for the tests that change it
+subdir('data')
 subdir('lib')
 subdir('src')
 subdir('shell')

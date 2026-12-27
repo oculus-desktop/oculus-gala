@@ -4,6 +4,9 @@ src_tests = [
     'DimParentEffectTest',
     'DockIconsTest',
     'HideTrackerTest',
+    'FocusBorderTest',
+    'ServerTitlebarTest',
+    'TitlebarStyleTest',
     'WindowSpikeTest',
     'WindowTrackerTest',
     'TilingManagerTest',
@@ -67,8 +70,10 @@ foreach test : src_tests
         args: ['--', src_test_executable, 'Gala' + test],
         env: {
             'GALA_TEST_CLIENT': test_client.full_path(),
-            'GALA_CONTRAST_CLIENT': contrast_client.full_path()
+            'GALA_CONTRAST_CLIENT': contrast_client.full_path(),
+            'GSETTINGS_SCHEMA_DIR': theme_schema_dir
         },
+        depends: theme_schema,
         suite: ['Gala', 'Gala/src'],
         is_parallel: true
     )

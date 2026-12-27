@@ -18,6 +18,7 @@ gala_lib_sources = files(
     'Drawing/Canvas.vala',
     'Drawing/Color.vala',
     'Drawing/StyleManager.vala',
+    'Drawing/Theme.vala',
     'Drawing/Utilities.vala',
     'Effects/BackgroundBlurEffect.vala',
     'Effects/BoxBlurManager.vala',

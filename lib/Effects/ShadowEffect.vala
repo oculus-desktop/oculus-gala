@@ -127,7 +127,7 @@ public class Gala.ShadowEffect : Clutter.Effect {
         var height = (int) (bounding_box.y2 - bounding_box.y1);
 
         var size = Utils.scale_to_int (shadow_size, monitor_scale);
-        var radius = Utils.scale_to_int (border_radius, monitor_scale);
+        var radius = Utils.scale_to_int (Drawing.StyleManager.get_instance ().theme.radius (border_radius), monitor_scale);
 
         /* All but the smallest shadows are the same four corners with edges of one repeated line, so one small
          * texture does for every size: a new one for each step of a resize was a lot of work and memory. */
