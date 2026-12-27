@@ -39,7 +39,7 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
     private bool connected = false;
     private int64 last_press_time = 0;
     /* What draw() last used besides the size, which the canvas watches itself */
-    private int drawn_style = -1;
+    private string drawn_style = "";
     private Gee.ArrayList<ResizeHandle> handles = new Gee.ArrayList<ResizeHandle> ();
 
     public ServerTitlebar (Meta.Window window) {
@@ -278,9 +278,14 @@ public class Gala.ServerTitlebar : Gala.CanvasActor {
         title.width = float.max (frame.width - 2 * inset, 0);
 
         // Also runs for every step of a drag, where nothing that is drawn changes
-        var style = (dark ? 1 : 0) | (flush ? 2 : 0);
-        if (style != drawn_style) {
-            drawn_style = style;
+        unowned var style_manager = Drawing.StyleManager.get_instance ();
+        var drawn = "%d %d %d %d %d %d %s".printf (
+            (int) style_manager.theme, (int) style_manager.prefers_color_scheme, (int) focused,
+            (int) style_manager.high_contrast, (int) flush, (int) GameMode.get_default ().active,
+            style_manager.accent_name
+        );
+        if (drawn != drawn_style) {
+            drawn_style = drawn;
             content.invalidate ();
         }
     }
