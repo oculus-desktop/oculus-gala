@@ -625,7 +625,7 @@ public class Gala.ScreenshotManager : Object {
     private async bool save_image (Cairo.ImageSurface image, string filename, float scale, out string used_filename) {
         return (filename != "")
             ? yield save_image_to_file (image, filename, scale, out used_filename)
-            : save_image_to_clipboard (image, filename, out used_filename);
+            : yield save_image_to_clipboard (image, filename, out used_filename);
     }
 
     private static async bool save_image_to_file (Cairo.ImageSurface image, string filename, float scale, out string used_filename) {
@@ -664,18 +664,12 @@ public class Gala.ScreenshotManager : Object {
         }
     }
 
-    private bool save_image_to_clipboard (Cairo.ImageSurface image, string filename, out string used_filename) {
+    private async bool save_image_to_clipboard (Cairo.ImageSurface image, string filename, out string used_filename) {
         used_filename = filename;
-
-        var screenshot = pixbuf_from_surface (image);
-        if (screenshot == null) {
-            warning ("Could not save screenshot to clipboard: null pixbuf");
-            return false;
-        }
 
         uint8[] buffer;
         try {
-            screenshot.save_to_buffer (out buffer, "png");
+            buffer = yield encode_png (image);
         } catch (Error e) {
             warning ("Could not save screenshot to clipboard: failed to save image to buffer: %s", e.message);
             return false;
@@ -773,6 +767,30 @@ public class Gala.ScreenshotManager : Object {
 
         wm.stage.queue_redraw ();
         yield;
+    }
+
+    /** Compressing a full screen takes long enough to drop frames, so it happens in a thread of its own. */
+    internal static async uint8[] encode_png (Cairo.ImageSurface image) throws Error {
+        uint8[] buffer = {};
+        Error? failure = null;
+        SourceFunc resume = encode_png.callback;
+        var thread = new Thread<void> ("screenshot-png", () => {
+            try {
+                pixbuf_from_surface (image).save_to_buffer (out buffer, "png");
+            } catch (Error e) {
+                failure = e;
+            }
+
+            Idle.add ((owned) resume);
+        });
+        yield;
+        thread.join ();
+
+        if (failure != null) {
+            throw failure;
+        }
+
+        return (owned) buffer;
     }
 
     private static Gdk.Pixbuf pixbuf_from_surface (Cairo.ImageSurface image) {
