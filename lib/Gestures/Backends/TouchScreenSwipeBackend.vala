@@ -8,14 +8,15 @@
 private class Gala.TouchScreenSwipeBackend : Object, GestureBackend {
     private const int DRAG_THRESHOLD_DISTANCE = 16;
 
-    public Clutter.Actor actor { get; construct; }
-
+    /* Weak: the actor owns the controller that owns this backend, and would otherwise never be freed */
+    private WeakRef actor_ref;
     private Clutter.PanGesture gesture;
     private Clutter.Orientation current_orientation;
     private bool cancelled = false;
 
     public TouchScreenSwipeBackend (Clutter.Actor actor) {
-        Object (actor: actor);
+        actor_ref = WeakRef (actor);
+        actor.add_action (gesture);
     }
 
     construct {
@@ -25,11 +26,13 @@ private class Gala.TouchScreenSwipeBackend : Object, GestureBackend {
         gesture.pan_update.connect (on_pan_update);
         gesture.end.connect (on_pan_end);
         gesture.cancel.connect (on_pan_end);
-        actor.add_action (gesture);
     }
 
     ~TouchScreenSwipeBackend () {
-        actor.remove_action (gesture);
+        var actor = (Clutter.Actor?) actor_ref.get ();
+        if (actor != null) {
+            actor.remove_action (gesture);
+        }
     }
 
     public override void cancel_gesture () {

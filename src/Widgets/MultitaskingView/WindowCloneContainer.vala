@@ -64,6 +64,19 @@ public class Gala.WindowCloneContainer : Widget {
         if (to_remove.size () > 0 || added != removed) {
             reflow (false);
         }
+
+        to_remove.foreach ((window, clone) => destroy_later (clone));
+    }
+
+    /**
+     * Removing a clone is not enough: its gesture backend and its window list keep it, and its handlers, alive.
+     * Later, because the list can change from inside a clone's own drag and drop.
+     */
+    private static void destroy_later (WindowClone clone) {
+        Idle.add (() => {
+            clone.destroy ();
+            return Source.REMOVE;
+        });
     }
 
     public override void start_progress (GestureAction action) {
