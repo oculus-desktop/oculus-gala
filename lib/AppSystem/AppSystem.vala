@@ -21,6 +21,7 @@ public class Gala.AppSystem : GLib.Object {
     private GLib.HashTable<string, string> startup_wm_class_to_id;
     private Gala.AppCache app_cache;
     private string[] all_desktop_files = {};
+    internal int n_desktop_files { get { return all_desktop_files.length; } }
     private GLib.FileMonitor[]? directory_monitors;
 
     construct {
@@ -36,6 +37,8 @@ public class Gala.AppSystem : GLib.Object {
     private void update_desktop_files () {
         var data_dirs = Environment.get_system_data_dirs ();
         data_dirs += Environment.get_user_data_dir ();
+
+        all_desktop_files = {};
 
         var create_monitors = directory_monitors == null;
         if (create_monitors) {

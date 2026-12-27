@@ -32,6 +32,8 @@ public class Gala.BlurManager : Object {
 
     public WindowManager wm { get; construct; }
 
+    public uint n_blurred_windows { get { return blurred_windows.length; } }
+
     private GLib.HashTable<Meta.Window, BlurData?> blurred_windows = new GLib.HashTable<Meta.Window, BlurData?> (null, null);
 
     private BlurManager (WindowManager wm) {
@@ -87,6 +89,7 @@ public class Gala.BlurManager : Object {
             blurred_windows[window] = blur_data;
 
             window.size_changed.connect (on_size_changed);
+            window.unmanaged.connect (remove_blur);
         }
 
         var buffer_rect = window.get_buffer_rect ();
@@ -112,6 +115,9 @@ public class Gala.BlurManager : Object {
         if (blur_data == null) {
             return;
         }
+
+        window.size_changed.disconnect (on_size_changed);
+        window.unmanaged.disconnect (remove_blur);
 
         var actor = blur_data.actor;
         actor.remove_effect (blur_data.blur_effect);

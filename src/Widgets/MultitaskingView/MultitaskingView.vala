@@ -165,7 +165,8 @@ public class Gala.MultitaskingView : Root, RootTarget {
 
     private void update_blurred_bg () {
         if (blurred_bg != null) {
-            remove_child (blurred_bg);
+            // Destroyed, not just removed: its blur effect holds it
+            blurred_bg.destroy ();
         }
 
         brightness_effect = new Clutter.BrightnessContrastEffect ();
