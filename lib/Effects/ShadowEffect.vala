@@ -62,6 +62,8 @@ public class Gala.ShadowEffect : Clutter.Effect {
     private Cogl.Pipeline? pipeline;
     private string? current_key = null;
     private bool warned_bad_size = false;
+    /* The side of the stretched texture's square, or 0 when the texture is the size of what is drawn */
+    private int patch_size = 0;
 
     public ShadowEffect (string css_class, float monitor_scale) {
         Object (css_class: css_class, monitor_scale: monitor_scale);
@@ -124,7 +126,16 @@ public class Gala.ShadowEffect : Clutter.Effect {
         var width = (int) (bounding_box.x2 - bounding_box.x1);
         var height = (int) (bounding_box.y2 - bounding_box.y1);
 
-        var shadow = get_shadow (context.get_framebuffer ().get_context (), width, height, Utils.scale_to_int (shadow_size, monitor_scale), Utils.scale_to_int (border_radius, monitor_scale));
+        var size = Utils.scale_to_int (shadow_size, monitor_scale);
+        var radius = Utils.scale_to_int (border_radius, monitor_scale);
+
+        /* All but the smallest shadows are the same four corners with edges of one repeated line, so one small
+         * texture does for every size: a new one for each step of a resize was a lot of work and memory. */
+        var patch = get_patch_size (size, radius);
+        patch_size = width >= patch && height >= patch ? patch : 0;
+
+        var shadow = get_shadow (context.get_framebuffer ().get_context (), patch_size > 0 ? patch_size : width,
+                                 patch_size > 0 ? patch_size : height, size, radius);
         if (shadow != null) {
             pipeline.set_layer_texture (0, shadow);
         }
@@ -135,7 +146,15 @@ public class Gala.ShadowEffect : Clutter.Effect {
 
         pipeline.set_color (alpha);
 
-        context.get_framebuffer ().draw_rectangle (pipeline, bounding_box.x1, bounding_box.y1, bounding_box.x2, bounding_box.y2);
+        if (patch_size > 0) {
+            foreach (var slice in get_slices (bounding_box.x1, bounding_box.y1, bounding_box.x2, bounding_box.y2,
+                                              (patch_size - 1) / 2, patch_size)) {
+                context.get_framebuffer ().draw_textured_rectangle (pipeline, slice.x1, slice.y1, slice.x2, slice.y2,
+                                                                    slice.s1, slice.t1, slice.s2, slice.t2);
+            }
+        } else {
+            context.get_framebuffer ().draw_rectangle (pipeline, bounding_box.x1, bounding_box.y1, bounding_box.x2, bounding_box.y2);
+        }
 
         actor.continue_paint (context);
     }
@@ -201,7 +220,63 @@ public class Gala.ShadowEffect : Clutter.Effect {
         });
     }
 
+    /** A rectangle to draw and the part of the texture that goes in it. */
+    internal struct Slice {
+        float x1;
+        float y1;
+        float x2;
+        float y2;
+        float s1;
+        float t1;
+        float s2;
+        float t2;
+    }
+
+    /** Two corners, past the line a square-cornered shadow draws inside them, and the one line the edges repeat. */
+    internal static int get_patch_size (int shadow_size, int corner_radius) {
+        return (shadow_size + corner_radius + 1) * 2 + 1;
+    }
+
+    /** The corners and edges around the box; the middle of a shadow is empty and not drawn. */
+    internal static Slice[] get_slices (float x1, float y1, float x2, float y2, int corner, int patch) {
+        float[] x = { x1, x1 + corner, x2 - corner, x2 };
+        float[] y = { y1, y1 + corner, y2 - corner, y2 };
+        // The middle samples the very centre of the repeated line, so nothing of a corner bleeds into an edge
+        float middle = (corner + 0.5f) / patch;
+        float near = (float) corner / patch;
+        float far = (float) (patch - corner) / patch;
+        float[] from = { 0, middle, far };
+        float[] to = { near, middle, 1 };
+
+        Slice[] slices = {};
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                if (row == 1 && column == 1) {
+                    continue;
+                }
+
+                slices += Slice () {
+                    x1 = x[column], y1 = y[row], x2 = x[column + 1], y2 = y[row + 1],
+                    s1 = from[column], t1 = from[row], s2 = to[column], t2 = to[row]
+                };
+            }
+        }
+
+        return slices;
+    }
+
     private Cogl.Texture? get_shadow_texture (Cogl.Context context, int width, int height, int shadow_size, int corner_radius) {
+        var data = get_shadow_data (width, height, shadow_size, corner_radius);
+
+        try {
+            return new Cogl.Texture2D.from_data (context, width, height, Cogl.PixelFormat.A_8, width, data);
+        } catch (Error e) {
+            warning ("ShadowEffect: Couldn't create texture");
+            return null;
+        }
+    }
+
+    internal static uint8[] get_shadow_data (int width, int height, int shadow_size, int corner_radius) {
         var data = new uint8[width * height];
 
         // use fast Gaussian blur approximation
@@ -280,11 +355,6 @@ public class Gala.ShadowEffect : Clutter.Effect {
             }
         }
 
-        try {
-            return new Cogl.Texture2D.from_data (context, width, height, Cogl.PixelFormat.A_8, width, data);
-        } catch (Error e) {
-            warning ("ShadowEffect: Couldn't create texture");
-            return null;
-        }
+        return data;
     }
 }
