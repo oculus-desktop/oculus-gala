@@ -1,0 +1,200 @@
+* Sun Dec 27 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-52
+- test: give the corners case Gala's own background schema, which a clean machine lacks
+- fix: a titlebar repaints when anything it draws from the theme changes
+- fix: under Tokyo nothing casts a shadow, and focus is drawn as Omarchy draws it
+- fix: Tokyo is flat, with no bevels or shadows on its controls
+- fix: a blur taken off its actor no longer crashes Gala on a theme change
+- feat: server-side title bars for every theme, and Tokyo's square corners and focus border
+
+* Sun Dec 27 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-51
+- fix: keep the blur's buffers between frames
+- test: cover what the shell must free and must not repeat
+- fix: draw window shadows from one small texture
+- fix: compress a clipboard screenshot off the main loop
+- fix: let go of what closed windows and replaced views leave behind
+- fix: do not repaint a titlebar that is only moving
+- fix: do less while a window is dragged
+- fix: free the thumbnails of closed windows
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-50
+- feat: oculus-contrast-v1, telling a window whether light or dark text reads better on its header
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-49
+- feat: minimize windows into their own Dock icon
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-48
+- DesktopIntegration: a window's picture, and closing it, for the panel plugins service alone
+- feat: let a layer surface attach itself to the top panel
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-47
+- fix: bind the last-workspace shortcuts under names Mutter does not own
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-46
+- fix: report the screensaver active when input cuts the lock animation short
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-45
+- vapi: keep mutter-cogl-51.vapi a link to the one for both versions
+- lib: do not remove the app cache's update timer after it has run
+- test: compare 64-bit totals with g_assert_cmpint ()
+- test: wait for the programs a test started before it ends
+- screenshot: fix window screenshots on mutter 51
+- test: screenshots, overview, session lock, services and the greeter; fix the bugs they found
+- test: run the whole shell in a headless compositor; cover window actions, WineIcon, GameMode and drawing
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-44
+- ci: release from a green main
+- test: build and run the compositor tests in CI; cover colour handling
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-43
+- Do not crash when a layer-shell surface takes the keyboard before it has a size while a panel popover is open
+
+* Wed Dec 23 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-42
+- Start the greeter from the boot splash's picture and fade into it; fade to black before shut down
+- Cross-fade the kept picture: it was painted opaque until it vanished
+
+* Tue Dec 22 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-40
+- Treat Proton games from other launchers as Windows programs; don't leave a window drawn offset
+
+* Mon Dec 21 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-39
+- Do not crash at logout when a modal grab ends after the compositor has gone
+
+* Mon Dec 21 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-39
+- Fade the login out, release the afterimage when the top panel is ready, add a spinner to it
+
+* Mon Dec 21 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-39
+- Do not crash showing the frame at the start of a session; remove frames nobody holds
+
+* Mon Dec 21 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-36
+- Hold the login screen's last frame on screen while the session starts (oculus-afterimage)
+
+* Sat Dec 19 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-35
+- Super+T opens the default terminal
+
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-34
+- Alt+Tab lists the windows of every workspace while a Wine game is fullscreen or on a workspace of its own
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-33
+- Give a maximized Wine game the whole display by dropping the panel and dock struts while it is the window in use (Wine takes the fullscreen state back), instead of forcing fullscreen
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-31
+- Tell a frameless X11 window by its buffer and frame sizes, so a maximized Wine game below the panel becomes fullscreen
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-30
+- Treat a display-sized Wine window as fullscreen even when mutter keeps it below the panel, and re-check when it resizes
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-29
+- Make a borderless Wine game fullscreen once its class and frame hints arrive, so it is not left below the panel
+
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-28
+- Hide the panel and the dock for Wine games that maximize without a frame, and make those games fullscreen
+- Super+D toggles: it hides every window, including games that cannot be minimized, and brings them back when pressed again
+- Show a Wine program's own icon (from its exe) instead of its launcher's, in the switcher and the dock
+
+* Wed Dec 16 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-27
+- Move headers, bindings and pkg-config file into a -devel package
+
+* Wed Dec 16 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-26
+- Merge upstream elementary: the systemd unit is com.oculusdesktop.gala.service, dwell-click crash fix, hidden-text input hint
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-25
+- Don't crash when a workspace preview's monitor goes away; use the primary monitor for a window that is on none
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-24
+- Merge upstream elementary: unified D-Bus names under com.oculusdesktop.gala, edge swipe trigger for the multitasking view
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-23
+- Remove get_panel, get_widget and the global make_desktop from the private shell protocols (the request slots stay, so dialogs and the greeter built before keep working). Clients older than the layer-shell release no longer start panels
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-22
+- Tell the Dock the icon a window gave itself (xdg-toplevel-icon)
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-21
+- Fix the build of 27.0-20: a header was missing from the repository
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-20
+- Add wlr-layer-shell policy: layer surfaces are stacked, give struts and take keyboard focus, and stay out of the switcher and Dock
+- Add oculus-surface-extras (hide mode, multitasking visibility, content insets and blur for layer-shell panels) and ext-background-effect blur
+- Add ext-idle-notify-v1, xdg-toplevel-icon-v1 (window icons with the app icon as a badge) and wp-content-type-v1 (photos and videos do not ask for VRR)
+- Ask the user before a sandboxed app uses layer-shell, and ship the grant for Discord
+
+* Mon Dec 14 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-19
+- Record the apps that are opened in the activity history
+
+* Mon Dec 14 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-17
+- Keep the keyboard on Wine and Proton games when they move to their own workspace
+
+* Sun Dec 13 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-16
+- Let a launcher draw on the desktop behind all windows, for the Home Screen
+
+* Sun Dec 13 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-15
+- Lock the session and turn the physical screens off while a remote desktop client is connected
+
+* Sun Dec 13 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-14
+- Report screen sharing and remote control to the panel, and stop them on request
+
+* Sun Dec 13 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-13
+- Keep the keyboard on the lock screen when a window opens behind it
+
+* Sun Dec 13 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-12
+- Add QuitApp: close an app's windows and offer to force quit it after 20 seconds
+
+* Sun Dec 13 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-11
+- Add Super+D to minimize all windows, including fullscreen ones
+
+* Sat Dec 12 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-10
+- Fix closed windows staying in the Dock
+
+* Sat Dec 12 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-9
+- Let Steam game launchers claim Steam's windows
+
+* Sat Dec 12 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-8
+- Auto-tiling (Super+Y): per-workspace tiling with stacks, keyboard focus/move/resize, drag and drop, slide animation, a D-Bus toggle and GameMode floating; the dock can be shown on a chosen display
+
+* Sat Dec 12 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-7
+- Merge upstream elementary changes of 2026-12-12: free screenshot bitmaps (mutter 51)
+
+* Wed Dec 09 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-6
+- Merge upstream elementary changes of 2026-12-09: release notes and translations
+
+* Mon Dec 07 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-5
+- Super and Alt+F2 open the Applications menu again, Super+Print opens Screenshot, and Super+T opens Terminal (GNOME 51 removed the settings daemon key)
+
+* Mon Dec 07 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-4
+- Fix an abort when one system modal window closes as another one opens
+
+* Sun Dec 06 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-3
+- Refuse icon lookups that would recurse forever in GTK when the theme lacks image-missing (stack overflow in the multitasking view) (tag 27.0-3)
+
+* Sun Dec 06 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-2
+- Fix compositor crash (SIGSEGV in clutter_actor_get_effect) when an X11 modal dialog is unmanaged after its parent window was destroyed; add regression test (tag 27.0-2)
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-1
+- Oculus Desktop 27.0: version and tag 27.0-1 (upstream base 8.6.2); app IDs are com.oculusdesktop.*
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-10
+- Server-side decorations: resize handles around the frame and the window menu on titlebar right-click (27.0-1)
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-9
+- Require the mutter build with popup and transient placement for server-side decorations
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-8
+- Server-side window decorations via xdg-decoration with Pantheon-styled titlebars (oculus/server-decorations)
+- Requires the patched mutter from specs/oculus-mutter
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-7
+- AcceleratorDeactivated signal and refcounted accelerator grabs (oculus/global-shortcuts)
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-6
+- Game Mode suppression (animations, blur, idle inhibit) and a variable refresh rate policy, vrr-mode (oculus/gaming)
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-5
+- Ship the upstream license text with the package
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-4
+- AppStream metadata: serve screenshots from the Oculus repository and drop upstream issue links from release notes
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-3
+- AppStream metadata: developer is the Oculus Desktop Project, crediting upstream work by elementary, Inc.
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-2
+- AppStream metadata: drop elementary.io donation/translate/contact links; point homepage, help and bug tracker at Oculus Desktop
+
+* Thu Dec 03 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.6.2-1
+- Initial package from tag 8.6.2
+
