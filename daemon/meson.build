@@ -24,7 +24,7 @@ gala_daemon_sources = files(
 )
 
 gtk4_dep = dependency('gtk4')
-granite7_dep = dependency('granite-7')
+granite_dep = dependency('granite-9', version: '>= 9.0.0')
 json_dep = dependency('json-glib-1.0')
 
 executable(
@@ -33,6 +33,6 @@ executable(
     config_header,
     gala_resources,
     osk_resources,
-    dependencies: [gtk4_dep, granite7_dep, ibus_dep, json_dep],
+    dependencies: [gtk4_dep, granite_dep, ibus_dep, json_dep],
     install: true
 )

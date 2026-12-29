@@ -19,14 +19,11 @@ public class Gala.Daemon.Application : Gtk.Application {
     public override void startup () {
         base.startup ();
 
-        var granite_settings = Granite.Settings.get_default ();
+        // GTK reads the stylesheet's dark or light variant only when the theme is named, so name it again when the
+        // system switches
         var gtk_settings = Gtk.Settings.get_default ();
-
-        gtk_settings.gtk_application_prefer_dark_theme = granite_settings.prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
-
-        granite_settings.notify["prefers-color-scheme"].connect (() => {
-            gtk_settings.gtk_application_prefer_dark_theme = granite_settings.prefers_color_scheme == Granite.Settings.ColorScheme.DARK;
-        });
+        gtk_settings.notify["gtk-interface-color-scheme"].connect (() => gtk_settings.notify_property ("gtk-theme-name"));
+        gtk_settings.notify_property ("gtk-theme-name");
 
         var app_provider = new Gtk.CssProvider ();
         app_provider.load_from_resource ("/io/elementary/desktop/gala-daemon/gala-daemon.css");
