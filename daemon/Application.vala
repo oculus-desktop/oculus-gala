@@ -1,0 +1,50 @@
+/*
+ * Copyright 2024 elementary, Inc. (https://elementary.io)
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+public class Gala.Daemon.Application : Gtk.Application {
+    private IBusService ibus_service;
+    private OSKManager osk_manager;
+
+    public Application () {
+        Object (application_id: "com.oculusdesktop.gala.daemon");
+    }
+
+    construct {
+        ibus_service = new IBusService ();
+        osk_manager = new OSKManager (ibus_service);
+    }
+
+    public override void startup () {
+        base.startup ();
+
+        // GTK reads the stylesheet's dark or light variant only when the theme is named, so name it again when the
+        // system switches
+        var gtk_settings = Gtk.Settings.get_default ();
+        gtk_settings.notify["gtk-interface-color-scheme"].connect (() => gtk_settings.notify_property ("gtk-theme-name"));
+        gtk_settings.notify_property ("gtk-theme-name");
+
+        var app_provider = new Gtk.CssProvider ();
+        app_provider.load_from_resource ("/io/elementary/desktop/gala-daemon/gala-daemon.css");
+        Gtk.StyleContext.add_provider_for_display (Gdk.Display.get_default (), app_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION);
+
+        var icon_theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
+        icon_theme.add_resource_path ("/io/elementary/desktop/gala-daemon/icons");
+    }
+
+    public override void activate () {
+        hold ();
+    }
+
+    public override bool dbus_register (DBusConnection connection, string object_path) throws Error {
+        base.dbus_register (connection, object_path);
+
+        // We are using gtk in the DBus () constructor so we need to init it early
+        Gtk.init ();
+
+        connection.register_object (object_path, new DBus ());
+
+        return true;
+    }
+}
