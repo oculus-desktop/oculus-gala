@@ -1,5 +1,5 @@
-[com.oculusdesktop.wingpanel]
-args=com.oculusdesktop.wingpanel
+[org.orbylis.panel]
+args=org.orbylis.panel
 wait-for-n-panels=1
 session-type=desktop
 
@@ -9,7 +9,7 @@ wait-for-n-panels=1
 session-type=desktop
 
 [Greeter wingpanel]
-args=com.oculusdesktop.wingpanel;-g
+args=org.orbylis.panel;-g
 session-type=greeter
 
 [Greeter Session Manager]
@@ -25,5 +25,5 @@ args=com.oculusdesktop.settings-daemon
 session-type=greeter
 
 [Installer wingpanel]
-args=com.oculusdesktop.wingpanel;-g
+args=org.orbylis.panel;-g
 session-type=installer

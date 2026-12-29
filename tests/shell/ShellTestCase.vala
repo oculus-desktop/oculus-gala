@@ -230,7 +230,7 @@ public abstract class Gala.ShellTestCase : WindowTestCase {
         write_file (Path.build_filename (root, "config", "io.elementary.desktop.wm.shell"), "");
 
         foreach (unowned var program in new string[] {
-            "gala-daemon", "com.oculusdesktop.notifications", "com.oculusdesktop.greeter", "dbus-send", "com.oculusdesktop.wingpanel"
+            "gala-daemon", "com.oculusdesktop.notifications", "com.oculusdesktop.greeter", "dbus-send", "org.orbylis.panel"
         }) {
             // The daemon and the greeter stay up, or they would be started again every second
             var stays = program == "gala-daemon" || program == "com.oculusdesktop.greeter"

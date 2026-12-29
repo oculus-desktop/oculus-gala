@@ -31,7 +31,7 @@ namespace Gala {
         }
 
         private const string OPEN_MULTITASKING_VIEW = "dbus-send --session --dest=com.oculusdesktop.gala --print-reply /com/oculusdesktop/gala com.oculusdesktop.gala.PerformAction int32:1";
-        private const string OPEN_APPLICATIONS_MENU = "com.oculusdesktop.wingpanel --toggle-indicator=app-launcher";
+        private const string OPEN_APPLICATIONS_MENU = "org.orbylis.panel --toggle-indicator=app-launcher";
 
         /**
          * {@inheritDoc}

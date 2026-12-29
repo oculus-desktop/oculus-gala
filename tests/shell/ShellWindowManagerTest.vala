@@ -290,13 +290,13 @@ public class Gala.ShellWindowManagerTest : ShellTestCase {
         var behavior = new GLib.Settings ("io.elementary.desktop.wm.behavior");
         fake_program ("run-terminal");
         behavior.set_string ("terminal-action", "run-terminal --new");
-        behavior.set_string ("panel-main-menu-action", "com.oculusdesktop.wingpanel --toggle-indicator=app-launcher");
+        behavior.set_string ("panel-main-menu-action", "org.orbylis.panel --toggle-indicator=app-launcher");
 
         press ({ Clutter.Key.Super_L, Clutter.Key.t });
         wait_for (() => program_log ("run-terminal") == "--new\n");
 
         press ({ Clutter.Key.Super_L, Clutter.Key.F9 });
-        wait_for (() => "--toggle-indicator=app-launcher" in program_log ("com.oculusdesktop.wingpanel"));
+        wait_for (() => "--toggle-indicator=app-launcher" in program_log ("org.orbylis.panel"));
 
         // Without the agent's desktop file the shortcut only says so
         allow_warning ("coding agent launcher is not installed");

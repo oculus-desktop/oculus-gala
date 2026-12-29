@@ -109,7 +109,7 @@
       </description>
     </key>
     <key type="s" name="panel-main-menu-action">
-      <default>'com.oculusdesktop.wingpanel --toggle-indicator=app-launcher'</default>
+      <default>'org.orbylis.panel --toggle-indicator=app-launcher'</default>
       <summary>Panel main menu action</summary>
       <description>Sets the command to run when the panel-main-menu keybinding is pressed.</description>
     </key>
@@ -124,7 +124,7 @@
       <description></description>
     </key>
     <key type="s" name="overlay-action">
-      <default>'com.oculusdesktop.wingpanel --toggle-indicator=app-launcher'</default>
+      <default>'org.orbylis.panel --toggle-indicator=app-launcher'</default>
       <summary></summary>
       <description></description>
     </key>
